@@ -29,6 +29,8 @@
          <Card title="欢迎来到游戏库" :bordered="false" class="content-card">
            <p>在这里，你可以浏览、搜索和管理你的游戏收藏。</p>
            <p>使用顶部的菜单切换功能，或使用搜索框查找特定游戏。</p>
+           <p v-if="backendMessage">{{ backendMessage }}</p>
+           <p v-else>正在从后端加载消息...</p>
          </Card>
       </div>
       <div v-else-if="currentMenuItem[0] === 'addGame'">
@@ -56,18 +58,25 @@
 </template>
 
 <script setup>
-import { ref, h } from 'vue';
+import { ref, h, onMounted } from 'vue';
 // 引入需要的 Ant Design Vue 组件
 import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button, Avatar, message } from 'ant-design-vue'; // 添加了 message
 // 引入 Ant Design 图标
 import { HomeOutlined, PlusSquareOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons-vue'; // 添加了 SettingOutlined
 // 引入设置页面组件
 import SettingsPage from './settings.vue'; // 新增：导入设置页面
+// 编辑 3: 导入 Tauri 的 invoke 函数
+// import { invoke } from '@tauri-apps/api/tauri';
+import { invoke } from '@tauri-apps/api/core';
+
 
 // 当前选中的菜单项 key
 const currentMenuItem = ref(['home']);
 // 保存实际触发搜索的关键词
 const searchKeyword = ref('');
+
+// 编辑 4: 添加一个 ref 来存储从后端获取的消息
+const backendMessage = ref('');
 
 // 定义菜单项
 const menuItems = ref([
@@ -113,6 +122,20 @@ const onSearch = (value) => {
   // 清空输入框内容 (可选)
   // searchText.value = '';
 };
+
+// 编辑 5: 使用 onMounted 钩子在组件挂载后调用后端函数
+onMounted(async () => {
+  try {
+    // 调用在 Rust 中定义的 'get_backend_message' 命令
+    const messageFromBackend = await invoke('get_backend_message');
+    backendMessage.value = messageFromBackend; // 将返回的消息赋值给 ref
+    console.log('从 Rust 获取的消息:', messageFromBackend);
+  } catch (error) {
+    console.error('调用 Rust 命令时出错:', error);
+    backendMessage.value = '无法加载来自后端的消息。';
+    message.error('加载后端数据失败！'); // 可选：显示错误提示
+  }
+});
 
 // 如果需要，导入 Antd 组件供模板使用（虽然 <script setup> 通常自动处理）
 // const AButton = Button;
