@@ -64,7 +64,7 @@ import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button, A
 // 引入 Ant Design 图标
 import { HomeOutlined, PlusSquareOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons-vue'; // 添加了 SettingOutlined
 // 引入设置页面组件
-import SettingsPage from './settings.vue'; // 新增：导入设置页面
+import SettingsPage from './main_pages/settings.vue'; // 新增：导入设置页面
 // 编辑 3: 导入 Tauri 的 invoke 函数
 // import { invoke } from '@tauri-apps/api/tauri';
 import { invoke } from '@tauri-apps/api/core';
@@ -145,12 +145,15 @@ onMounted(async () => {
 <style scoped>
 .main-layout {
   min-height: 100vh;
-  background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)),
-                    url('@/resources/images/other_images/database_background.jpg'); /* 确保路径有效 */
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed; /* 固定背景，滚动时不移动 */
+  /* 编辑 1: 移除固定的背景图片设置 */
+  /* background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)),
+                    url('@/resources/images/other_images/database_background.jpg'); */
+  /* background-size: cover; */
+  /* background-position: center; */
+  /* background-repeat: no-repeat; */
+  /* background-attachment: fixed; */
+  /* 编辑 2: 设置透明背景，让 App.vue 的背景透出来 */
+  background-color: transparent;
 }
 
 .main-header {
@@ -158,65 +161,46 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 0 24px;
-  /* 移除之前的透明背景和边框 */
-  /* background: transparent; */
-  /* border-bottom: 1px solid rgba(255, 255, 255, 0.1); */
   box-shadow: none;
-  position: sticky; /* 让导航栏固定在顶部 */
+  position: sticky;
   top: 0;
-  z-index: 10; /* 确保在内容之上 */
-  transition: background-color 0.3s ease; /* 平滑过渡效果 */
+  z-index: 10;
+  transition: background-color 0.3s ease;
 }
 
-/* 亚克力/毛玻璃效果 */
+/* 编辑 3: 确保亚克力效果的背景半透明 */
 .acrylic-header {
-  /* 半透明背景色 - 可调整颜色和透明度 */
-  background-color: rgba(0, 0, 0, 0.25); /* 暗色磨砂 */
-  /* background-color: rgba(255, 255, 255, 0.1); */ /* 亮色磨砂 */
-
-  /* 关键：背景模糊效果 - 调整 blur 值控制模糊程度 */
-  /* 60% 模糊比较主观，这里用 12px 示例 */
-  -webkit-backdrop-filter: blur(3px); /* 兼容 Safari */
+  background-color: rgba(0, 0, 0, 0.25); /* 可以根据需要调整透明度 */
+  -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
-
-  /* 可选：添加细微边框增加层次感 */
    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
-
-/* 可选: 鼠标悬停时改变导航栏背景（例如变实一点） */
-/* .acrylic-header:hover {
-  background-color: rgba(0, 0, 0, 0.4);
-} */
 
 .logo {
   color: #fff;
   font-size: 20px;
   font-weight: bold;
-  margin-right: 32px; /* 与菜单保持距离 */
-  /* 如果用图片 */
-  /* img { height: 32px; vertical-align: middle; } */
+  margin-right: 32px;
 }
 
-/* 菜单样式微调 */
 .header-menu {
-  background: transparent !important; /* 强制菜单背景透明以显示Header效果 */
+  background: transparent !important;
   border-bottom: none;
-  line-height: 62px; /* Antd Header 默认高度 64px */
-  flex-grow: 1; /* 占据空间 */
-  /* 暗色主题下的文字颜色通常是亮的，这里确认一下 */
+  line-height: 62px;
+  flex-grow: 1;
 }
 :deep(.ant-menu-dark.ant-menu-horizontal) {
-    border-bottom: none; /* 再次确认移除边框 */
+    border-bottom: none;
 }
 :deep(.ant-menu-dark .ant-menu-item a),
 :deep(.ant-menu-dark .ant-menu-item > .ant-menu-title-content),
 :deep(.ant-menu-dark .ant-menu-item .anticon) {
-  color: rgba(255, 255, 255, 0.9); /* 稍微调亮一点文字 */
+  color: rgba(255, 255, 255, 0.9);
 }
 :deep(.ant-menu-dark .ant-menu-item-selected),
 :deep(.ant-menu-dark .ant-menu-item:hover) {
-  background-color: rgba(255, 255, 255, 0.15) !important; /* 选中和悬停背景 */
-  color: #fff !important; /* 选中和悬停文字 */
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  color: #fff !important;
 }
 :deep(.ant-menu-dark .ant-menu-item-selected .anticon),
 :deep(.ant-menu-dark .ant-menu-item:hover .anticon) {
@@ -229,22 +213,19 @@ onMounted(async () => {
   align-items: center;
 }
 
-/* 搜索框样式调整 */
 .header-search {
  width: 250px;
 }
-/* :deep 穿透修改搜索框内部样式 */
 :deep(.header-search .ant-input) {
-  background-color: rgba(255, 255, 255, 0.15) !important; /* 比 header 背景稍明显一点 */
+  background-color: rgba(255, 255, 255, 0.15) !important;
   border-color: rgba(255, 255, 255, 0.3) !important;
   color: #fff !important;
-  border-radius: 16px !important; /* 圆角搜索框 */
+  border-radius: 16px !important;
   padding-left: 16px !important;
 }
 :deep(.header-search .ant-input::placeholder) {
   color: rgba(255, 255, 255, 0.6);
 }
-/* 移除搜索按钮的独立背景和边框，让它融入输入框 */
 :deep(.header-search .ant-input-search-button) {
   background: transparent !important;
   border: none !important;
@@ -260,23 +241,24 @@ onMounted(async () => {
 
 
 .main-content {
-  padding: 40px; /* 增加内容区域的内边距 */
-  margin-top: 64px; /* 因为 Header 是 sticky 的，内容需要向下推 Header 的高度 */
+  padding: 40px;
+  /* 编辑 4: 移除 margin-top，因为 App.vue 的容器会处理滚动 */
+  /* margin-top: 64px; */
   color: #fff;
+  /* 确保内容区域本身不设置不透明背景 */
+  background-color: transparent;
 }
 
-/* 内容卡片样式 */
+/* 编辑 5: 确保内容卡片背景是半透明的 */
 .content-card {
-  background-color: rgba(0, 0, 0, 0.3); /* 卡片也带一点透明背景 */
-  border: none; /* 移除卡片边框 */
-  border-radius: 8px; /* 卡片圆角 */
+  background-color: rgba(0, 0, 0, 0.4); /* 可以调整透明度 */
+  border: none;
+  border-radius: 8px;
 }
-/* 卡片标题颜色 */
 :deep(.content-card .ant-card-head) {
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.9);
 }
-/* 卡片内容文字颜色 */
 :deep(.content-card .ant-card-body) {
   color: rgba(255, 255, 255, 0.85);
 }

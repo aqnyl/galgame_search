@@ -3,7 +3,7 @@
 mod file_opr;
 
 // 引入新的命令
-use file_opr::parse::{check_toml, init_sqlite, get_toml_info, update_toml};
+use file_opr::parse::{check_toml, get_toml_info, init_sqlite, update_toml};
 // 引入 AppHandle 和 Manager trait 以便操作窗口
 use tauri::{AppHandle, Manager};
 
@@ -45,13 +45,13 @@ fn close_application(app_handle: AppHandle) -> Result<(), String> {
 fn main() {
     // 修改：使用 Tauri Builder 来构建和运行应用
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         // 修改：注册我们定义的命令，使其可以被前端调用
         .invoke_handler(tauri::generate_handler![
             get_backend_message,
             check_toml,
             init_sqlite,
             close_application,
-            // 新增：注册 get_toml_info 和 update_toml
             get_toml_info,
             update_toml
         ])
