@@ -1,9 +1,11 @@
 <template>
   <Layout class="main-layout">
     <LayoutHeader class="main-header acrylic-header">
-      <div class="logo">
+      <div class="logo" data-tauri-drag-region>
         <span>游戏库</span>
       </div>
+
+      <div class="drag-spacer" data-tauri-drag-region></div>
 
       <Menu
         v-model:selectedKeys="currentMenuItem"
@@ -13,6 +15,8 @@
         class="header-menu"
         @select="handleMenuSelect"
       />
+
+      <div class="drag-spacer flex-grow-spacer" data-tauri-drag-region></div>
 
       <div class="header-right">
         <InputSearch
@@ -26,7 +30,33 @@
             <a-button>搜索</a-button>
           </template>
         </InputSearch>
+
+        <!-- 新增：窗口控制按钮 -->
+        <div class="window-controls" data-tauri-drag-region>
+          <a-button
+            class="window-control-button minimize-button"
+            type="text"
+            :icon="h(MinusOutlined)"
+            @click="handleMinimize"
+          />
+          <a-button
+            class="window-control-button maximize-button"
+            type="text"
+            :icon="h(BorderOutlined)"
+            @click="handleMaximize"
+          />
+          <a-button
+            class="window-control-button close-button"
+            type="text"
+            :icon="h(CloseOutlined)"
+            @click="handleClose"
+          />
         </div>
+        <!-- 注意：之前的 drag-spacer 可能需要移除或调整，
+             这里将 window-controls 区域也设为可拖拽，
+             或者在按钮后添加一个小的不可拖拽区域和一个大的可拖拽区域 -->
+        <!-- <div class="drag-spacer" data-tauri-drag-region></div> -->
+      </div>
     </LayoutHeader>
 
     <LayoutContent class="main-content">
@@ -57,13 +87,15 @@ import { ref, h } from 'vue';
 // 引入需要的 Ant Design Vue 组件
 import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button as AButton, message } from 'ant-design-vue'; // 重命名 Button 避免冲突
 // 引入 Ant Design 图标
-import { HomeOutlined, PlusSquareOutlined, SettingOutlined } from '@ant-design/icons-vue';
+import { HomeOutlined, PlusSquareOutlined, SettingOutlined, MinusOutlined, BorderOutlined, CloseOutlined } from '@ant-design/icons-vue'; // 新增图标导入
 // 引入设置页面组件
 import SettingsPage from './main_pages/settings.vue';
 // 新增：导入主页内容组件
 import HomePage from './main_pages/home_page.vue';
 // 导入 Tauri 的 invoke 函数
 import { invoke } from '@tauri-apps/api/core';
+// 导入 Tauri 窗口操作 API (如果需要实现逻辑)
+// import { appWindow } from '@tauri-apps/api/window';
 
 
 // 当前选中的菜单项 key
@@ -125,6 +157,41 @@ const handleSearchInputChange = (e) => {
     // searchText 会通过 v-model 自动更新
 };
 
+// 新增：窗口控制按钮的点击处理函数
+const handleMinimize = async () => {
+  console.log('Minimize clicked');
+  try {
+    await invoke('minimize_window');
+    console.log('Minimize command sent to backend.');
+  } catch (error) {
+    console.error('Error minimizing window:', error);
+    message.error('最小化窗口失败'); // 可选：给用户反馈
+  }
+};
+
+const handleMaximize = async () => {
+  console.log('Maximize clicked');
+  try {
+    await invoke('toggle_maximize_window');
+    console.log('Toggle maximize command sent to backend.');
+  } catch (error) {
+    console.error('Error toggling maximize:', error);
+    message.error('切换窗口最大化失败'); // 可选：给用户反馈
+  }
+};
+
+const handleClose = async () => {
+  console.log('Close clicked');
+  try {
+    await invoke('close_application');
+    console.log('Close command sent to backend.');
+    // 注意：关闭成功后，前端可能无法再执行任何操作或打印日志
+  } catch (error) {
+    console.error('Error closing application:', error);
+    message.error('关闭应用失败'); // 可选：给用户反馈
+  }
+};
+
 // 如果需要，导入 Antd 组件供模板使用（虽然 <script setup> 通常自动处理）
 // const AButton = Button;
 // const AAvatar = Avatar;
@@ -146,7 +213,6 @@ const handleSearchInputChange = (e) => {
 
 .main-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   padding: 0 24px;
   box-shadow: none;
@@ -154,6 +220,7 @@ const handleSearchInputChange = (e) => {
   top: 0;
   z-index: 10;
   transition: background-color 0.3s ease;
+  height: 64px;
 }
 
 /* 编辑 3: 确保亚克力效果的背景半透明 */
@@ -168,14 +235,24 @@ const handleSearchInputChange = (e) => {
   color: #fff;
   font-size: 20px;
   font-weight: bold;
-  margin-right: 32px;
+  flex-shrink: 0;
+}
+
+.drag-spacer {
+  height: 100%;
+  min-width: 10px;
+  flex-shrink: 0;
+}
+.flex-grow-spacer {
+  flex-grow: 1;
+  min-width: 20px;
 }
 
 .header-menu {
   background: transparent !important;
   border-bottom: none;
   line-height: 62px;
-  flex-grow: 1;
+  flex-shrink: 0;
 }
 :deep(.ant-menu-dark.ant-menu-horizontal) {
     border-bottom: none;
@@ -199,10 +276,12 @@ const handleSearchInputChange = (e) => {
 .header-right {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .header-search {
  width: 250px;
+ flex-shrink: 0;
 }
 :deep(.header-search .ant-input) {
   background-color: rgba(255, 255, 255, 0.15) !important;
@@ -225,6 +304,41 @@ const handleSearchInputChange = (e) => {
 }
 :deep(.header-search .ant-input-suffix .anticon-search) {
    color: rgba(255, 255, 255, 0.85);
+}
+
+/* 新增：窗口控制按钮样式 */
+.window-controls {
+  display: flex;
+  align-items: center;
+  margin-left: 12px; /* 与搜索框的间距 */
+  height: 100%; /* 确保可拖拽区域高度 */
+}
+
+.window-control-button {
+  color: rgba(255, 255, 255, 0.85);
+  padding: 0 8px; /* 调整按钮内边距 */
+  font-size: 16px; /* 调整图标大小 */
+  height: 32px; /* 调整按钮高度 */
+  min-width: 32px; /* 调整按钮宽度 */
+  border-radius: 4px; /* 轻微圆角 */
+  margin-left: 4px; /* 按钮之间的间距 */
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.window-control-button:hover {
+  color: #fff !important; /* 悬停时图标变白色 */
+}
+
+.minimize-button:hover {
+  background-color: rgba(0, 255, 0, 0.3) !important; /* 绿色背景，带透明度 */
+}
+
+.maximize-button:hover {
+  background-color: rgba(0, 0, 255, 0.3) !important; /* 蓝色背景，带透明度 */
+}
+
+.close-button:hover {
+  background-color: rgba(255, 0, 0, 0.4) !important; /* 红色背景，带透明度 */
 }
 
 

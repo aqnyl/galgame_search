@@ -11,7 +11,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, defineEmits } from 'vue';
+import { ref, onMounted } from 'vue';
 import { Spin, Button, message as antMessage } from 'ant-design-vue';
 // 确认导入来自 @tauri-apps/api/core
 import { invoke } from '@tauri-apps/api/core';
@@ -19,7 +19,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 const message = ref('正在初始化程序，请稍候...');
 const showCloseButton = ref(false);
-// 定义 emit 事件
+// 定义 emit 事件 (无需导入 defineEmits)
 const emit = defineEmits(['initialization-complete', 'initialization-failed']);
 
 onMounted(async () => {

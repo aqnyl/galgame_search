@@ -56,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, defineProps } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { Select, Pagination, Spin, Image, message } from 'ant-design-vue';
 

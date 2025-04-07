@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Error as SqlError, Result as SqlResult};
+use rusqlite::Connection;
 use std::fs;
 // 引入 Tauri API 来获取应用路径和 AppHandle
 use tauri::{AppHandle, Manager};

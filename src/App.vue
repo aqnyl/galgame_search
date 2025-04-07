@@ -5,7 +5,6 @@ import { invoke, convertFileSrc } from '@tauri-apps/api/core'; // 使用 core AP
 import { Spin, message as antMessage, Result } from 'ant-design-vue';
 // 引入等待弹窗组件
 import WaitPopup from './pages/pop-up_window/wait.vue';
-import { listen } from '@tauri-apps/api/event'; // 如果使用 Tauri 事件系统
 
 // 新增：定义后端返回的数据结构接口
 interface BackgroundConfig {

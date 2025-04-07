@@ -8,6 +8,10 @@
   "permissions": [
     "core:default",
     "opener:default",
-    "dialog:default"
+    "dialog:default",
+    "core:window:allow-start-dragging",
+    "core:window:deny-maximize",
+    "core:window:deny-minimize",
+    "core:window:deny-close"
   ]
 }
