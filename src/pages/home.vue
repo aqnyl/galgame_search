@@ -20,29 +20,24 @@
           placeholder="搜索游戏..."
           class="header-search"
           @search="onSearch"
-        />
+          @change="handleSearchInputChange"
+        >
+          <template #enterButton>
+            <a-button>搜索</a-button>
+          </template>
+        </InputSearch>
         </div>
     </LayoutHeader>
 
     <LayoutContent class="main-content">
       <div v-if="currentMenuItem[0] === 'home'">
-         <Card title="欢迎来到游戏库" :bordered="false" class="content-card">
-           <p>在这里，你可以浏览、搜索和管理你的游戏收藏。</p>
-           <p>使用顶部的菜单切换功能，或使用搜索框查找特定游戏。</p>
-           <p v-if="backendMessage">{{ backendMessage }}</p>
-           <p v-else>正在从后端加载消息...</p>
-         </Card>
+         <HomePage :search-term="currentSearchTerm" />
       </div>
       <div v-else-if="currentMenuItem[0] === 'addGame'">
          <Card title="添加新游戏" :bordered="false" class="content-card">
            <p>在此处输入新游戏的信息。</p>
            <a-button type="primary">提交新游戏</a-button>
          </Card>
-      </div>
-       <div v-else-if="currentMenuItem[0] === 'searchResults'">
-         <Card title="搜索结果" :bordered="false" class="content-card">
-           <p>显示关于 "{{ searchKeyword }}" 的搜索结果...</p>
-           </Card>
       </div>
       <div v-else-if="currentMenuItem[0] === 'settings'">
         <SettingsPage />
@@ -58,25 +53,25 @@
 </template>
 
 <script setup>
-import { ref, h, onMounted } from 'vue';
+import { ref, h } from 'vue';
 // 引入需要的 Ant Design Vue 组件
-import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button, Avatar, message } from 'ant-design-vue'; // 添加了 message
+import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button as AButton, message } from 'ant-design-vue'; // 重命名 Button 避免冲突
 // 引入 Ant Design 图标
-import { HomeOutlined, PlusSquareOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons-vue'; // 添加了 SettingOutlined
+import { HomeOutlined, PlusSquareOutlined, SettingOutlined } from '@ant-design/icons-vue';
 // 引入设置页面组件
-import SettingsPage from './main_pages/settings.vue'; // 新增：导入设置页面
-// 编辑 3: 导入 Tauri 的 invoke 函数
-// import { invoke } from '@tauri-apps/api/tauri';
+import SettingsPage from './main_pages/settings.vue';
+// 新增：导入主页内容组件
+import HomePage from './main_pages/home_page.vue';
+// 导入 Tauri 的 invoke 函数
 import { invoke } from '@tauri-apps/api/core';
 
 
 // 当前选中的菜单项 key
 const currentMenuItem = ref(['home']);
-// 保存实际触发搜索的关键词
-const searchKeyword = ref('');
-
-// 编辑 4: 添加一个 ref 来存储从后端获取的消息
-const backendMessage = ref('');
+// 搜索框输入内容
+const searchText = ref('');
+// 新增：传递给 HomePage 的当前搜索词
+const currentSearchTerm = ref('');
 
 // 定义菜单项
 const menuItems = ref([
@@ -100,42 +95,35 @@ const menuItems = ref([
   },
 ]);
 
-// 搜索框输入内容
-const searchText = ref('');
-
 // 处理菜单项选择
 const handleMenuSelect = ({ key }) => {
   console.log('菜单选中:', key);
-  // currentMenuItem.value = [key]; // v-model 会自动处理
+  // 如果从其他页面切换回首页，可能需要清除搜索词？(可选)
+  if (key === 'home') {
+     // currentSearchTerm.value = ''; // 取决于你想要的行为
+     // searchText.value = '';
+  }
 };
 
-// 处理搜索事件
+// 处理搜索事件 (点击搜索图标或回车)
 const onSearch = (value) => {
-  console.log('执行搜索:', value);
-  if (value.trim()) {
-    searchKeyword.value = value; // 保存搜索词
-    currentMenuItem.value = ['searchResults']; // 切换到搜索结果视图
-  } else {
-    // 如果搜索内容为空，可以考虑返回首页或给出提示
-    currentMenuItem.value = ['home'];
+  const term = value.trim();
+  console.log('执行搜索:', term);
+  currentSearchTerm.value = term; // 更新传递给子组件的搜索词
+  // 确保当前在 home 视图下显示结果
+  if (currentMenuItem.value[0] !== 'home') {
+      currentMenuItem.value = ['home'];
   }
-  // 清空输入框内容 (可选)
-  // searchText.value = '';
 };
 
-// 编辑 5: 使用 onMounted 钩子在组件挂载后调用后端函数
-onMounted(async () => {
-  try {
-    // 调用在 Rust 中定义的 'get_backend_message' 命令
-    const messageFromBackend = await invoke('get_backend_message');
-    backendMessage.value = messageFromBackend; // 将返回的消息赋值给 ref
-    console.log('从 Rust 获取的消息:', messageFromBackend);
-  } catch (error) {
-    console.error('调用 Rust 命令时出错:', error);
-    backendMessage.value = '无法加载来自后端的消息。';
-    message.error('加载后端数据失败！'); // 可选：显示错误提示
-  }
-});
+// 新增：处理搜索框内容变化 (包括清除)
+const handleSearchInputChange = (e) => {
+    // 当用户通过清除按钮清空输入框时，也触发搜索（显示全部）
+    if (e.target.value === '') {
+        onSearch(''); // 传递空字符串给 onSearch
+    }
+    // searchText 会通过 v-model 自动更新
+};
 
 // 如果需要，导入 Antd 组件供模板使用（虽然 <script setup> 通常自动处理）
 // const AButton = Button;
@@ -241,11 +229,8 @@ onMounted(async () => {
 
 
 .main-content {
-  padding: 40px;
-  /* 编辑 4: 移除 margin-top，因为 App.vue 的容器会处理滚动 */
-  /* margin-top: 64px; */
+  padding: 0px; /* 保持无内边距 */
   color: #fff;
-  /* 确保内容区域本身不设置不透明背景 */
   background-color: transparent;
 }
 

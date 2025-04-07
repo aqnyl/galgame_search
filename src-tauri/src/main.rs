@@ -4,6 +4,8 @@ mod file_opr;
 
 // 引入新的命令
 use file_opr::parse::{check_toml, get_toml_info, init_sqlite, update_toml};
+// 新增：引入 sql_opr 模块及其命令
+use file_opr::sql_opr::{get_paginated_games, get_paginated_games_names};
 // 引入 AppHandle 和 Manager trait 以便操作窗口
 use tauri::{AppHandle, Manager};
 
@@ -53,7 +55,10 @@ fn main() {
             init_sqlite,
             close_application,
             get_toml_info,
-            update_toml
+            update_toml,
+            // 新增：注册分页获取游戏的命令
+            get_paginated_games,
+            get_paginated_games_names
         ])
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用时出错");

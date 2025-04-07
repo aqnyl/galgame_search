@@ -5,42 +5,63 @@ use tauri::{AppHandle, Manager};
 // 引入 toml 和 serde 用于处理 TOML 文件
 use serde::{Deserialize, Serialize};
 use toml; // 显式引入 toml crate
-use std::collections::BTreeMap; // 用于创建 TOML 表
 
 // 定义配置文件的名称
+/// 应用程序配置文件的名称。
 const CONFIG_FILE_NAME: &str = "config.toml";
 // 定义数据库文件的名称
+/// 应用程序数据库文件的名称。
 const DB_FILE_NAME: &str = "galgame_info.db";
 
 // 新增：定义背景配置结构体
+/// 存储应用程序背景设置的配置。
 #[derive(Serialize, Deserialize, Debug, Clone)] // 添加 Clone
 pub struct BackgroundConfig {
+    /// 背景图片的路径。 "default" 表示使用默认背景。
     pub background_path: String,
+    /// 背景遮罩的黑色透明度 (0.0 到 1.0)。
     pub black_transparency: f64, // 使用 f64 存储浮点数
+    /// 背景模糊度 (通常是一个正数，具体效果取决于实现)。
     pub ambiguity: f64,          // 使用 f64 存储浮点数
 }
 
 // 修改：ConfigSection 包含 BackgroundConfig
+/// `config.toml` 文件中 `[config]` 部分的结构。
 #[derive(Serialize, Deserialize, Debug)]
 struct ConfigSection {
+    /// 数据库文件的绝对路径。
     data_base_path: String,
+    /// 背景相关的配置。
     background: BackgroundConfig, // 嵌套背景配置
 }
 
 // 修改：TomlInfo 包含 BackgroundConfig
+/// 用于在 Tauri 命令中传递和返回配置信息的结构体。
 #[derive(Serialize, Deserialize, Debug, Clone)] // 添加 Clone
 pub struct TomlInfo {
+    /// 数据库文件的绝对路径。
     pub data_base_path: String,
+    /// 背景相关的配置。
     pub background: BackgroundConfig, // 嵌套背景配置
 }
 
 // 修改：AppConfig 包含更新后的 ConfigSection
+/// `config.toml` 文件的顶层结构。
 #[derive(Serialize, Deserialize, Debug)]
 struct AppConfig {
+    /// 包含所有应用程序配置的部分。
     config: ConfigSection,
 }
 
-/// 检查配置文件是否存在于应用数据目录中
+/// 检查配置文件 (`config.toml`) 是否存在于应用程序的数据目录中。
+///
+/// # Arguments
+///
+/// * `app_handle` - Tauri 应用程序句柄，用于访问应用程序路径。
+///
+/// # Returns
+///
+/// 如果配置文件存在则返回 `true`，否则返回 `false`。
 #[tauri::command]
 pub fn check_toml(app_handle: AppHandle) -> bool {
     match app_handle.path().app_data_dir() {
@@ -56,7 +77,18 @@ pub fn check_toml(app_handle: AppHandle) -> bool {
     }
 }
 
-/// 初始化 SQLite 数据库和配置文件
+/// 初始化应用程序所需的 SQLite 数据库和配置文件。
+///
+/// 如果数据库或配置文件不存在，此函数将创建它们。
+/// 它会创建 `galgame_info` 表（如果尚不存在），并生成一个包含默认设置的 `config.toml` 文件。
+///
+/// # Arguments
+///
+/// * `app_handle` - Tauri 应用程序句柄，用于访问应用程序路径。
+///
+/// # Returns
+///
+/// 如果初始化成功则返回 `Ok(())`，否则返回包含错误信息的 `Err(String)`。
 #[tauri::command]
 pub fn init_sqlite(app_handle: AppHandle) -> Result<(), String> { // 返回 Result
     let app_data_path = match app_handle.path().app_data_dir() {
@@ -149,7 +181,16 @@ pub fn init_sqlite(app_handle: AppHandle) -> Result<(), String> { // 返回 Resu
     }
 }
 
-/// 获取 config.toml 文件中的信息
+/// 从 `config.toml` 文件中获取配置信息。
+///
+/// # Arguments
+///
+/// * `app_handle` - Tauri 应用程序句柄，用于访问应用程序路径。
+///
+/// # Returns
+///
+/// 如果成功读取并解析配置文件，则返回包含配置信息的 `Ok(TomlInfo)`。
+/// 如果文件不存在或发生读取/解析错误，则返回包含错误信息的 `Err(String)`。
 #[tauri::command]
 pub fn get_toml_info(app_handle: AppHandle) -> Result<TomlInfo, String> {
     let app_data_path = app_handle
@@ -174,7 +215,22 @@ pub fn get_toml_info(app_handle: AppHandle) -> Result<TomlInfo, String> {
     })
 }
 
-/// 更新 config.toml 文件中的信息
+/// 更新 `config.toml` 文件中的配置信息。
+///
+/// 此函数允许选择性地更新数据库路径、背景图片路径、背景透明度和背景模糊度。
+/// 只有提供了值的字段才会被更新。
+///
+/// # Arguments
+///
+/// * `app_handle` - Tauri 应用程序句柄，用于访问应用程序路径。
+/// * `new_db_path` - 可选的新数据库文件路径。
+/// * `new_bg_path` - 可选的新背景图片路径。
+/// * `new_transparency` - 可选的新背景黑色透明度。
+/// * `new_ambiguity` - 可选的新背景模糊度。
+///
+/// # Returns
+///
+/// 如果更新成功则返回 `Ok(())`，否则返回包含错误信息的 `Err(String)`。
 #[tauri::command]
 pub fn update_toml(
     app_handle: AppHandle,
