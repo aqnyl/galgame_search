@@ -10,6 +10,10 @@ use file_opr::parse::{check_toml, get_toml_info, init_sqlite, update_toml};
 // 从新的 sys_func 模块导入窗口操作命令
 use file_opr::sys_func::{close_application, minimize_window, toggle_maximize_window};
 use sql_opr::galgame_get::{get_paginated_games, get_paginated_games_names};
+// 新增：引入 galgame_update 模块的命令
+use sql_opr::galgame_update::{insert_galgame_info, update_galgame_info, update_galgame_update_info};
+// 新增：引入 galgame_file_parse 模块的命令
+use sql_opr::galgame_file_parse::{file_parse_galgame, file_parse_backup_info, file_parse_image};
 // 引入 AppHandle 和 Manager trait 以便操作窗口
 use tauri::{WebviewWindowBuilder, WebviewUrl};
 
@@ -22,6 +26,7 @@ fn main() {
                 .title("galgame_search") // 设置窗口标题
                 .inner_size(800.0, 600.0) // 设置窗口初始大小
                 .decorations(false) // 禁用窗口装饰（边框和标题栏）
+                .drag_and_drop(false)
                 .build()?; // 构建窗口，如果失败则返回错误
             // 设置窗口最小尺寸为 830x630 逻辑像素
             window.set_min_size(Some(tauri::LogicalSize::new(830.0, 630.0)))?;
@@ -37,7 +42,15 @@ fn main() {
             get_paginated_games,
             get_paginated_games_names,
             minimize_window, // 现在从 file_opr::sys_func 导入
-            toggle_maximize_window // 现在从 file_opr::sys_func 导入
+            toggle_maximize_window, // 现在从 file_opr::sys_func 导入
+            // 新增的命令
+            insert_galgame_info,
+            update_galgame_info,
+            update_galgame_update_info,
+            // 新增的解析命令
+            file_parse_galgame,
+            file_parse_backup_info,
+            file_parse_image
         ])
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用时出错");

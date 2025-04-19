@@ -64,10 +64,7 @@
          <HomePage :search-term="currentSearchTerm" />
       </div>
       <div v-else-if="currentMenuItem[0] === 'addGame'">
-         <Card title="添加新游戏" :bordered="false" class="content-card">
-           <p>在此处输入新游戏的信息。</p>
-           <a-button type="primary">提交新游戏</a-button>
-         </Card>
+         <AddGamePage />
       </div>
       <div v-else-if="currentMenuItem[0] === 'settings'">
         <SettingsPage />
@@ -92,6 +89,8 @@ import { HomeOutlined, PlusSquareOutlined, SettingOutlined, MinusOutlined, Borde
 import SettingsPage from './main_pages/settings.vue';
 // 新增：导入主页内容组件
 import HomePage from './main_pages/home_page.vue';
+// 编辑 2: 导入 AddGamePage 组件
+import AddGamePage from './main_pages/add_game.vue';
 // 导入 Tauri 的 invoke 函数
 import { invoke } from '@tauri-apps/api/core';
 // 导入 Tauri 窗口操作 API (如果需要实现逻辑)

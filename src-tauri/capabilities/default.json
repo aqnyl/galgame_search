@@ -12,6 +12,7 @@
     "core:window:allow-start-dragging",
     "core:window:deny-maximize",
     "core:window:deny-minimize",
-    "core:window:deny-close"
+    "core:window:deny-close",
+    "core:event:default"
   ]
 }
