@@ -22,7 +22,7 @@
           <Image
             width="100%"
             height="200"
-            :src="game.img_url_preview || game.image_url || placeholderImage"
+            :src="getImageSrc(game)"
             :preview="false"
             fallback="/path/to/your/fallback/image.png" />
         </div>
@@ -58,7 +58,7 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { Select, Pagination, Spin, Image, message } from 'ant-design-vue';
 
 // --- Props ---
@@ -196,6 +196,23 @@ watch(() => props.searchTerm, (newSearchTerm, oldSearchTerm) => {
     // 如果 currentPage 不是 1，它会变为 1，然后 currentPage 的 watch 会触发 fetchGames
   }
 });
+
+// --- 辅助函数：获取图片源 ---
+const getImageSrc = (game) => {
+  if (game.full_image_path) {
+    // 如果有本地完整路径，使用 convertFileSrc 转换
+    return convertFileSrc(game.full_image_path);
+  } else if (game.img_url_preview) {
+    // 否则，尝试预览 URL
+    return game.img_url_preview;
+  } else if (game.image_url) {
+    // 再尝试原始图片 URL
+    return game.image_url;
+  } else {
+    // 最后使用占位图
+    return placeholderImage.value;
+  }
+};
 
 </script>
 

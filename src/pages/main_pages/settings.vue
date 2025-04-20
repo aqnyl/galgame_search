@@ -2,11 +2,17 @@
   <Card title="设置" :bordered="false" class="content-card">
     <Form layout="vertical">
       <FormItem label="数据库文件路径">
-        <Input v-model:value="dbPathInput" placeholder="请输入新的数据库文件路径" />
+        <InputGroup compact>
+          <Input v-model:value="dbPathInput" placeholder="请输入新的数据库文件路径" style="width: calc(100% - 90px)" />
+          <Button @click="openDbFolder" :disabled="!currentDbPath">打开目录</Button>
+        </InputGroup>
         <p class="current-path-display" v-if="currentDbPath">当前: {{ currentDbPath }}</p>
       </FormItem>
       <FormItem label="图片存储位置">
-        <Input v-model:value="imagePathInput" placeholder="请输入图片存储目录的绝对路径" />
+        <InputGroup compact>
+          <Input v-model:value="imagePathInput" placeholder="请输入图片存储目录的绝对路径" style="width: calc(100% - 90px)" />
+          <Button @click="openImageFolder" :disabled="!currentImagePath">打开目录</Button>
+        </InputGroup>
         <p class="current-path-display" v-if="currentImagePath">当前: {{ currentImagePath }}</p>
       </FormItem>
       <FormItem label="背景图片设置">
@@ -220,6 +226,31 @@ const saveSettings = async () => {
   }
 };
 
+const openFolderCommon = async (pathRef, commandName) => {
+  const path = pathRef.value;
+  if (!path) {
+    message.warning('路径为空，无法打开。');
+    return;
+  }
+  try {
+    console.log(`[${commandName}] 调用 open_folder，路径: ${path}`);
+    await invoke('open_folder', { pathStr: path });
+    message.success('已尝试在文件浏览器中打开。');
+  } catch (error) {
+    console.error(`打开 ${commandName} 路径失败:`, error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    message.error(`打开失败: ${errorMessage}`);
+  }
+};
+
+const openDbFolder = () => {
+  openFolderCommon(currentDbPath, '数据库');
+};
+
+const openImageFolder = () => {
+  openFolderCommon(currentImagePath, '图片存储');
+};
+
 onMounted(() => {
   fetchSettings();
 });
@@ -279,5 +310,8 @@ defineOptions({
 }
 :deep(.ant-slider-rail) {
    background-color: rgba(255, 255, 255, 0.3);
+}
+:deep(.ant-input-group-compact > .ant-btn) {
+  border-left: 0;
 }
 </style>

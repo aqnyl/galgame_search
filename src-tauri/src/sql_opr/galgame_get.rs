@@ -18,7 +18,7 @@ pub struct GameInfo {
     description: Option<String>, // 补充说明
     special_tags: Option<String>, // 特殊标签
     image_name: Option<String>, // 图片文件名 (从 galgame_info 获取)
-    full_image_path: Option<String>, // 拼接后的完整本地图片路径
+    full_image_path: Option<String>, // 新增：拼接后的完整本地图片路径
     image_url: Option<String>, // 在线图片 URL
     img_url_preview: Option<String>, // 在线预览图片 URL
     game_name: Option<String>, // 新增：游戏名称
@@ -52,7 +52,7 @@ pub struct GameDetails {
     description: Option<String>,
     special_tags: Option<String>,
     image_name: Option<String>,
-    full_image_path: Option<String>,
+    full_image_path: Option<String>, // 新增：从 GameInfo 继承
     image_url: Option<String>,
     img_url_preview: Option<String>,
     game_name: Option<String>,
@@ -363,7 +363,7 @@ pub fn get_game_details_by_id(app_handle: AppHandle, id: i64) -> Result<Option<G
             description: row.get(8)?,
             special_tags: row.get(9)?,
             image_name,
-            full_image_path,
+            full_image_path, // 存储拼接后的完整路径
             image_url: row.get(11)?,
             img_url_preview: row.get(12)?,
             game_name: row.get(13)?,
@@ -420,7 +420,7 @@ pub fn get_game_details_by_id(app_handle: AppHandle, id: i64) -> Result<Option<G
         description: game_info.description,
         special_tags: game_info.special_tags,
         image_name: game_info.image_name,
-        full_image_path: game_info.full_image_path,
+        full_image_path: game_info.full_image_path, // 复制 full_image_path
         image_url: game_info.image_url,
         img_url_preview: game_info.img_url_preview,
         game_name: game_info.game_name,

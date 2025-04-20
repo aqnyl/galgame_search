@@ -7,8 +7,8 @@ mod sql_opr;
 
 // 引入新的命令
 use file_opr::parse::{check_toml, get_toml_info, init_sqlite, update_toml};
-// 从新的 sys_func 模块导入窗口操作命令
-use file_opr::sys_func::{close_application, minimize_window, toggle_maximize_window};
+// 从新的 sys_func 模块导入窗口操作命令和打开文件夹命令
+use file_opr::sys_func::{close_application, minimize_window, open_folder, toggle_maximize_window};
 use sql_opr::galgame_get::{get_paginated_games, get_paginated_games_names, get_game_details_by_id};
 // 新增：引入 galgame_update 模块的命令
 use sql_opr::galgame_update::{insert_galgame_info, update_galgame_info, update_galgame_update_info};
@@ -58,6 +58,8 @@ fn main() {
             update_image_path,
             // 新增的根据 ID 获取详情的命令
             get_game_details_by_id,
+            // 新增的打开文件夹命令
+            open_folder,
         ])
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用时出错");

@@ -1,8 +1,10 @@
-use rusqlite::{Connection, Result as SqlResult, params};
+use rusqlite::{Connection, Result as SqlResult, params, ToSql};
 use serde::Deserialize;
 use tauri::AppHandle;
 use crate::file_opr::parse::{get_toml_info, TomlInfo}; // 引入获取配置的方法和结构体
 use std::path::Path;
+use serde_json::Value; // 引入 serde_json::Value
+use rusqlite::types::Value as SqlValue; // 引入 rusqlite 的 Value 用于参数
 
 // --- 数据结构定义 ---
 
@@ -39,7 +41,6 @@ pub struct NewGameInfo {
 /// 用于从前端接收 update_info 表数据的结构体 (更新时)
 /// 注意字段名要与前端 formState 中的键名匹配
 #[derive(Deserialize, Debug)]
-#[serde(rename_all = "camelCase")]
 pub struct UpdateInfoData {
     #[serde(rename = "123_status")]
     status_123: Option<i64>,
@@ -156,15 +157,14 @@ pub fn insert_galgame_info(
 
 
 /// 更新指定 ID 的 galgame_info 信息。
-/// 注意：此函数会更新所有传入的字段，如果某个字段在 `game_data` 中为 None，
-/// 数据库中对应的值可能会被设为 NULL（取决于字段定义）。
-/// 如果只想更新部分字段，需要更复杂的逻辑（例如动态构建 SQL 或先查询再合并）。
+/// 只更新 `game_data` JSON 对象中存在的字段。
 ///
 /// # Arguments
 ///
 /// * `app_handle` - Tauri 应用程序句柄。
 /// * `game_id` - 要更新的游戏记录的 ID。
-/// * `game_data` - 包含要更新字段的新数据。
+/// * `game_data` - 一个 JSON 对象，包含要更新的字段及其新值。键名需要与前端发送的匹配（考虑 serde rename）。
+///                 例如：`{"游戏名称": "新名称", "补充说明": null, "大小": 1024}`
 ///
 /// # Returns
 ///
@@ -173,7 +173,7 @@ pub fn insert_galgame_info(
 pub fn update_galgame_info(
     app_handle: AppHandle,
     game_id: i64,
-    game_data: NewGameInfo, // 复用 NewGameInfo 结构体，所有字段变为可选更新
+    game_data: Value, // 接收通用的 JSON Value
 ) -> Result<(), String> {
     // 1. 获取数据库路径
     let toml_info: TomlInfo = get_toml_info(app_handle.clone())?;
@@ -188,33 +188,86 @@ pub fn update_galgame_info(
     let conn = Connection::open(db_path)
         .map_err(|e| format!("无法连接数据库 '{}': {}", db_path_str, e))?;
 
-    // 3. 执行更新操作
-    let sql = "
-        UPDATE galgame_info SET
-            \"游戏名称\" = ?1, 存储名称 = ?2, 大小 = ?3, 生肉 = ?4, 压缩格式 = ?5,
-            压缩大小 = ?6, 上传时间 = ?7, 密码 = ?8, 补充说明 = ?9, 特殊标签 = ?10,
-            image_name = ?11, image_url = ?12, img_url_preview = ?13
-        WHERE id = ?14;
-    ";
-    let rows_affected = conn.execute(
-        sql,
-        params![
-            game_data.game_name, // 即使是更新，也需要提供所有字段的值
-            game_data.storage_name,
-            game_data.size,
-            game_data.raw,
-            game_data.compression_format,
-            game_data.compressed_size,
-            game_data.upload_time,
-            game_data.password,
-            game_data.description,
-            game_data.special_tags,
-            game_data.image_name,
-            game_data.image_url,
-            game_data.img_url_preview,
-            game_id,
-        ],
-    ).map_err(|e| format!("更新 galgame_info (ID: {}) 失败: {}", game_id, e))?;
+    // 3. 解析 game_data 并构建 SQL
+    let game_obj = match game_data.as_object() {
+        Some(obj) => obj,
+        None => return Err("传入的 game_data 不是一个有效的 JSON 对象".to_string()),
+    };
+
+    let mut set_clauses = Vec::new();
+    let mut params_list: Vec<Box<dyn ToSql>> = Vec::new(); // 使用 Box<dyn ToSql> 来存储不同类型的值
+
+    // --- 映射前端字段名到数据库列名和处理逻辑 ---
+    let field_mappings: Vec<(&str, &str, fn(&Value) -> Result<Box<dyn ToSql>, String>)> = vec![
+        ("游戏名称", "\"游戏名称\"", |v| v.as_str().map(|s| Box::new(s.to_string()) as Box<dyn ToSql>).ok_or_else(|| "游戏名称必须是字符串".to_string())),
+        ("存储名称", "存储名称", |v| v.as_str().map(|s| Box::new(s.to_string()) as Box<dyn ToSql>).ok_or_else(|| "存储名称必须是字符串".to_string())),
+        ("大小", "大小", |v| Ok(Box::new(v.as_i64()) as Box<dyn ToSql>)), // Option<i64> -> NULL or INTEGER
+        ("生肉", "生肉", |v| Ok(Box::new(v.as_i64()) as Box<dyn ToSql>)), // Option<i64> -> NULL or INTEGER
+        ("压缩格式", "压缩格式", |v| Ok(Box::new(v.as_str().map(|s| s.to_string())) as Box<dyn ToSql>)), // Option<String> -> NULL or TEXT
+        ("压缩大小", "压缩大小", |v| Ok(Box::new(v.as_i64()) as Box<dyn ToSql>)), // Option<i64> -> NULL or INTEGER
+        ("上传时间", "上传时间", |v| Ok(Box::new(v.as_str().map(|s| s.to_string())) as Box<dyn ToSql>)), // Option<String> -> NULL or TEXT
+        ("密码", "密码", |v| v.as_str().map(|s| Box::new(s.to_string()) as Box<dyn ToSql>).ok_or_else(|| "密码必须是字符串".to_string())), // Password is TEXT NOT NULL in schema? Assuming TEXT allows empty string.
+        ("补充说明", "补充说明", |v| Ok(Box::new(v.as_str().map(|s| s.to_string())) as Box<dyn ToSql>)), // Option<String> -> NULL or TEXT
+        ("特殊标签", "特殊标签", |v| Ok(Box::new(v.as_str().map(|s| s.to_string())) as Box<dyn ToSql>)), // Option<String> -> NULL or TEXT
+        ("image_name", "image_name", |v| Ok(Box::new(v.as_str().map(|s| s.to_string())) as Box<dyn ToSql>)), // Option<String> -> NULL or TEXT
+        ("image_url", "image_url", |v| Ok(Box::new(v.as_str().map(|s| s.to_string())) as Box<dyn ToSql>)), // Option<String> -> NULL or TEXT
+        ("img_url_preview", "img_url_preview", |v| Ok(Box::new(v.as_str().map(|s| s.to_string())) as Box<dyn ToSql>)), // Option<String> -> NULL or TEXT
+    ];
+
+    for (json_key, db_col, value_processor) in field_mappings {
+        if let Some(value) = game_obj.get(json_key) {
+            // 检查是否是 JSON null，如果是，则直接处理为 None 或对应的 NULL 值
+            if value.is_null() {
+                 match db_col {
+                     // 对于 TEXT 类型，允许 NULL
+                     "压缩格式" | "上传时间" | "补充说明" | "特殊标签" | "image_name" | "image_url" | "img_url_preview" => {
+                         set_clauses.push(format!("{} = ?", db_col));
+                         params_list.push(Box::new(SqlValue::Null));
+                     }
+                     // 对于 INTEGER 类型，允许 NULL
+                     "大小" | "生肉" | "压缩大小" => {
+                         set_clauses.push(format!("{} = ?", db_col));
+                         params_list.push(Box::new(SqlValue::Null));
+                     }
+                     // 对于不允许 NULL 的字段（如游戏名称、存储名称、密码），如果收到 null，可以选择报错或忽略
+                     // 这里选择忽略，因为前端应该保证这些字段不为 null
+                     // 如果需要严格处理，可以在这里返回错误
+                     // "\"游戏名称\"" | "存储名称" | "密码" => return Err(format!("字段 '{}' 不允许为 null", json_key)),
+                     _ => {} // 忽略其他可能不允许 null 的字段
+                 }
+            } else {
+                // 如果不是 null，则尝试处理值
+                match value_processor(value) {
+                    Ok(param_value) => {
+                        set_clauses.push(format!("{} = ?", db_col));
+                        params_list.push(param_value);
+                    }
+                    Err(e) => return Err(format!("处理字段 '{}' 时出错: {}", json_key, e)),
+                }
+            }
+        }
+    }
+
+
+    if set_clauses.is_empty() {
+        // 没有提供任何要更新的字段
+        return Ok(()); // 或者返回一个提示信息？
+    }
+
+    // 4. 构建最终 SQL
+    let set_clause = set_clauses.join(", ");
+    let sql = format!("UPDATE galgame_info SET {} WHERE id = ?", set_clause);
+
+    // 5. 添加 game_id 到参数列表末尾
+    params_list.push(Box::new(game_id));
+
+    // 6. 执行更新操作
+    // 需要将 Vec<Box<dyn ToSql>> 转换为 rusqlite::params_from_iter 能接受的类型
+    // 我们可以创建一个临时的 Vec<&dyn ToSql>
+    let params_ref: Vec<&dyn ToSql> = params_list.iter().map(|b| b.as_ref()).collect();
+
+    let rows_affected = conn.execute(&sql, rusqlite::params_from_iter(params_ref))
+        .map_err(|e| format!("动态更新 galgame_info (ID: {}) 失败: {}", game_id, e))?;
 
     if rows_affected == 0 {
         Err(format!("未找到 ID 为 {} 的游戏记录进行更新", game_id))
@@ -230,7 +283,7 @@ pub fn update_galgame_info(
 ///
 /// * `app_handle` - Tauri 应用程序句柄。
 /// * `game_id` - 要更新的游戏记录的 ID。
-/// * `update_data` - 包含要更新字段的新数据。
+/// * `update_data` - 包含要更新字段的新数据。前端发送的 JSON key 需要匹配 UpdateInfoData 结构体的预期（考虑 serde rename）。
 ///
 /// # Returns
 ///
@@ -239,7 +292,7 @@ pub fn update_galgame_info(
 pub fn update_galgame_update_info(
     app_handle: AppHandle,
     game_id: i64,
-    update_data: UpdateInfoData,
+    update_data: UpdateInfoData, // 使用调整后的结构体
 ) -> Result<(), String> {
     // 1. 获取数据库路径
     let toml_info: TomlInfo = get_toml_info(app_handle.clone())?;
@@ -255,7 +308,7 @@ pub fn update_galgame_update_info(
         .map_err(|e| format!("无法连接数据库 '{}': {}", db_path_str, e))?;
 
     // 3. 执行更新操作
-    // 注意：这里的字段名要和数据库表中的列名完全一致
+    // SQL 语句中的列名需要与数据库完全一致
     let sql = "
         UPDATE update_info SET
             \"123_status\" = ?1, \"123_update_time\" = ?2, \"123_backup_type\" = ?3, \"123_explain\" = ?4,
@@ -265,14 +318,14 @@ pub fn update_galgame_update_info(
     let rows_affected = conn.execute(
         sql,
         params![
-            update_data.status_123,
-            update_data.update_time_123,
-            update_data.backup_type_123,
-            update_data.explain_123,
-            update_data.baidu_status,
-            update_data.baidu_update_time,
-            update_data.baidu_backup_type,
-            update_data.baidu_explain,
+            update_data.status_123, // 对应 "123_status"
+            update_data.update_time_123, // 对应 "123_update_time"
+            update_data.backup_type_123, // 对应 "123_backup_type"
+            update_data.explain_123, // 对应 "123_explain"
+            update_data.baidu_status, // 对应 baidu_status
+            update_data.baidu_update_time, // 对应 baidu_update_time
+            update_data.baidu_backup_type, // 对应 baidu_backup_type
+            update_data.baidu_explain, // 对应 baidu_explain
             game_id,
         ],
     ).map_err(|e| format!("更新 update_info (ID: {}) 失败: {}", game_id, e))?;
