@@ -5,6 +5,10 @@
         <Input v-model:value="dbPathInput" placeholder="请输入新的数据库文件路径" />
         <p class="current-path-display" v-if="currentDbPath">当前: {{ currentDbPath }}</p>
       </FormItem>
+      <FormItem label="图片存储位置">
+        <Input v-model:value="imagePathInput" placeholder="请输入图片存储目录的绝对路径" />
+        <p class="current-path-display" v-if="currentImagePath">当前: {{ currentImagePath }}</p>
+      </FormItem>
       <FormItem label="背景图片设置">
         <InputGroup compact>
           <Input v-model:value="bgImagePathInput" placeholder="请输入或选择背景图片路径 ('default' 使用默认)" style="width: calc(100% - 90px)" />
@@ -36,11 +40,13 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { Card, Input, Form, FormItem, Button, message, InputGroup, Slider } from 'ant-design-vue';
 
 const dbPathInput = ref('');
+const imagePathInput = ref('');
 const bgImagePathInput = ref('');
 const blackTransparencyInput = ref(0.6);
 const ambiguityInput = ref(0.2);
 
 const currentDbPath = ref('');
+const currentImagePath = ref('');
 const currentBgPath = ref('');
 const currentBlackTransparency = ref(null);
 const currentAmbiguity = ref(null);
@@ -81,6 +87,19 @@ const fetchSettings = async () => {
         ambiguityInput.value = 0.2;
     }
 
+    try {
+        const imagePath = await invoke('get_image_path');
+        console.log('从后端获取的图片路径:', imagePath);
+        currentImagePath.value = imagePath || '';
+        imagePathInput.value = currentImagePath.value;
+    } catch (dbError) {
+        console.error('获取数据库图片路径失败:', dbError);
+        const dbErrorMessage = dbError instanceof Error ? dbError.message : String(dbError);
+        message.error(`获取图片存储路径失败: ${dbErrorMessage}`);
+        currentImagePath.value = '获取失败';
+        imagePathInput.value = '';
+    }
+
   } catch (error) {
     console.error('获取设置失败:', error);
     const errorMessage = error instanceof Error ? error.message : String(error);
@@ -89,8 +108,10 @@ const fetchSettings = async () => {
     currentBgPath.value = '获取失败';
     currentBlackTransparency.value = null;
     currentAmbiguity.value = null;
+    currentImagePath.value = '获取失败';
     dbPathInput.value = '';
     bgImagePathInput.value = '';
+    imagePathInput.value = '';
     blackTransparencyInput.value = 0.6;
     ambiguityInput.value = 0.2;
   }
@@ -122,33 +143,80 @@ const selectBackgroundImage = async () => {
 };
 
 const saveSettings = async () => {
-  const dataToSave = {
+  let settingsChanged = false;
+  let imagePathChanged = false;
+
+  const tomlDataToSave = {
     newDbPath: dbPathInput.value !== currentDbPath.value ? dbPathInput.value : null,
     newBgPath: bgImagePathInput.value !== currentBgPath.value ? bgImagePathInput.value : null,
     newTransparency: blackTransparencyInput.value !== currentBlackTransparency.value ? Number(blackTransparencyInput.value) : null,
     newAmbiguity: ambiguityInput.value !== currentAmbiguity.value ? Number(ambiguityInput.value) : null,
   };
-
-  const payload = Object.fromEntries(
-      Object.entries(dataToSave).filter(([_, v]) => v !== null)
+  const tomlPayload = Object.fromEntries(
+      Object.entries(tomlDataToSave).filter(([_, v]) => v !== null)
   );
+  if (Object.keys(tomlPayload).length > 0) {
+      settingsChanged = true;
+      console.log('准备更新 TOML 设置:', tomlPayload);
+  }
 
-  if (Object.keys(payload).length === 0) {
+  const newImagePathValue = imagePathInput.value.trim();
+  if (newImagePathValue !== currentImagePath.value) {
+      if (!newImagePathValue) {
+          message.error('图片存储位置不能为空。');
+          return;
+      }
+      imagePathChanged = true;
+      console.log('准备更新图片存储路径:', newImagePathValue);
+  }
+
+  if (!settingsChanged && !imagePathChanged) {
       message.info('设置未更改。');
       return;
   }
 
-  console.log('尝试保存设置:', payload);
-
   try {
-    await invoke('update_toml', payload);
-    message.success('设置已成功保存！');
+    let successMessages = [];
+    let errorMessages = [];
+
+    if (settingsChanged) {
+      try {
+        await invoke('update_toml', tomlPayload);
+        successMessages.push('TOML 配置已更新');
+      } catch (tomlError) {
+        console.error('保存 TOML 设置失败:', tomlError);
+        const tomlErrorMessage = tomlError instanceof Error ? tomlError.message : String(tomlError);
+        errorMessages.push(`TOML 配置更新失败: ${tomlErrorMessage}`);
+      }
+    }
+
+    if (imagePathChanged) {
+      try {
+        await invoke('update_image_path', { newPath: newImagePathValue });
+        successMessages.push('图片存储路径已更新');
+      } catch (dbError) {
+        console.error('更新数据库图片路径失败:', dbError);
+        const dbErrorMessage = dbError instanceof Error ? dbError.message : String(dbError);
+        errorMessages.push(`图片存储路径更新失败: ${dbErrorMessage}`);
+      }
+    }
+
+    if (errorMessages.length > 0) {
+      message.error(errorMessages.join('；'));
+    }
+    if (successMessages.length > 0 && errorMessages.length === 0) {
+      message.success('设置已成功保存！');
+    } else if (successMessages.length > 0) {
+        message.warning(`部分设置已保存: ${successMessages.join('；')}`);
+    }
+
     await fetchSettings();
     window.dispatchEvent(new CustomEvent('settings-updated'));
+
   } catch (error) {
-    console.error('保存设置失败:', error);
+    console.error('保存设置时发生意外错误:', error);
     const errorMessage = error instanceof Error ? error.message : String(error);
-    message.error(`保存设置失败: ${errorMessage}`);
+    message.error(`保存设置时发生意外错误: ${errorMessage}`);
   }
 };
 

@@ -17,7 +17,7 @@
 
     <!-- 游戏列表 -->
     <div v-else-if="games.length > 0" class="games-grid">
-      <div v-for="game in games" :key="game.id" class="game-card-button">
+      <div v-for="game in games" :key="game.id" class="game-card-button" @click="goToPreview(game.id)">
         <div class="game-image">
           <Image
             width="100%"
@@ -57,6 +57,7 @@
 
 <script setup>
 import { ref, onMounted, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { invoke } from '@tauri-apps/api/core';
 import { Select, Pagination, Spin, Image, message } from 'ant-design-vue';
 
@@ -76,6 +77,7 @@ const totalPages = ref(1);
 const totalItems = ref(0);
 const loading = ref(true);
 const placeholderImage = ref('');
+const router = useRouter();
 
 // --- 配置项 ---
 const pageSizeOptions = ref([
@@ -143,6 +145,17 @@ const handlePageSizeChange = (value) => {
   // fetchGames 将由 currentPage 的 watch 触发 (如果页码从非1变为1)
   // 或者由 pageSize 的 watch 触发 (如果页码已经是1)
   console.log('每页大小改变:', value);
+};
+
+// 新增：跳转到预览页面的函数
+const goToPreview = (gameId) => {
+  if (gameId) {
+    // 假设你的路由配置中，详情页的路由名称是 'GamePreview'
+    // 并且它期望一个名为 'id' 的参数
+    router.push({ name: 'GamePreview', params: { id: gameId } });
+  } else {
+    console.warn('尝试跳转到一个无效的游戏 ID');
+  }
 };
 
 // --- 生命周期钩子 ---
@@ -241,7 +254,7 @@ watch(() => props.searchTerm, (newSearchTerm, oldSearchTerm) => {
   /* 修改：使用更浅的紫色边框 */
   border: 1px solid #A040FF; /* Medium Purple */
   border-radius: 8px; /* 可以调整圆角 */
-  cursor: default;
+  cursor: pointer; /* 修改：将默认光标改为指针，提示可点击 */
   transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.2s ease; /* 添加 transform 过渡 */
   overflow: hidden;
 }

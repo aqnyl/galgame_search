@@ -9,11 +9,13 @@ mod sql_opr;
 use file_opr::parse::{check_toml, get_toml_info, init_sqlite, update_toml};
 // 从新的 sys_func 模块导入窗口操作命令
 use file_opr::sys_func::{close_application, minimize_window, toggle_maximize_window};
-use sql_opr::galgame_get::{get_paginated_games, get_paginated_games_names};
+use sql_opr::galgame_get::{get_paginated_games, get_paginated_games_names, get_game_details_by_id};
 // 新增：引入 galgame_update 模块的命令
 use sql_opr::galgame_update::{insert_galgame_info, update_galgame_info, update_galgame_update_info};
 // 新增：引入 galgame_file_parse 模块的命令
 use sql_opr::galgame_file_parse::{file_parse_galgame, file_parse_backup_info, file_parse_image};
+// 新增：引入 db_info_update 模块的命令
+use sql_opr::db_info_update::{get_image_path, update_image_path};
 // 引入 AppHandle 和 Manager trait 以便操作窗口
 use tauri::{WebviewWindowBuilder, WebviewUrl};
 
@@ -50,7 +52,12 @@ fn main() {
             // 新增的解析命令
             file_parse_galgame,
             file_parse_backup_info,
-            file_parse_image
+            file_parse_image,
+            // 新增的数据库信息命令
+            get_image_path,
+            update_image_path,
+            // 新增的根据 ID 获取详情的命令
+            get_game_details_by_id,
         ])
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用时出错");
