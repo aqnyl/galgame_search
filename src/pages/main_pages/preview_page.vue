@@ -576,12 +576,12 @@ const coverImageSrc = computed(() => {
 // --- 计算属性：处理预览图片源 ---
 const previewImageSrc = computed(() => {
   if (!gameDetails.value) return placeholderImage.value;
-  // 预览通常希望是更高质量的图
-  if (gameDetails.value.image_url) { // 优先原始 URL
+  // 预览时优先使用本地路径（如果存在）
+  if (gameDetails.value.full_image_path) { // {{ edit_1: 优先检查本地路径 }}
+    return convertFileSrc(gameDetails.value.full_image_path); // {{ edit_2: 使用本地路径 }}
+  } else if (gameDetails.value.image_url) { // {{ edit_3: 其次使用原始 URL }}
     return gameDetails.value.image_url;
-  } else if (gameDetails.value.full_image_path) { // 其次本地路径
-    return convertFileSrc(gameDetails.value.full_image_path);
-  } else if (gameDetails.value.img_url_preview) { // 最后预览 URL
+  } else if (gameDetails.value.img_url_preview) { // {{ edit_4: 最后使用预览 URL }}
     return gameDetails.value.img_url_preview;
   } else {
     return placeholderImage.value;

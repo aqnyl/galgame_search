@@ -26,7 +26,7 @@ fn main() {
             // 创建主窗口构建器
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("galgame_search") // 设置窗口标题
-                .inner_size(800.0, 600.0) // 设置窗口初始大小
+                .inner_size(1200.0, 800.0) // 修改窗口初始大小为 1200x800
                 .decorations(false) // 禁用窗口装饰（边框和标题栏）
                 .drag_and_drop(false)
                 .build()?; // 构建窗口，如果失败则返回错误
