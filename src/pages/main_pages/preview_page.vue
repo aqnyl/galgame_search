@@ -9,7 +9,8 @@
           data-tauri-drag-region
         >
           <template #extra>
-            <!-- 可以在这里添加其他按钮，例如删除 -->
+            <!-- 新增：删除游戏按钮 -->
+            <a-button type="primary" danger @click="showDeleteConfirm">删除游戏</a-button>
           </template>
         </a-page-header>
 
@@ -315,8 +316,9 @@ import {
   InputNumber as AInputNumber, // 新增
   Select as ASelect,           // 新增
   SelectOption as ASelectOption, //新增
-  Switch as ASwitch,           // 新增
-  Textarea as ATextarea,       // 新增
+  Switch as ASwitch,
+  Textarea as ATextarea,
+  Modal, // 新增：导入 Modal
 } from 'ant-design-vue';
 
 // --- 路由和 Props ---
@@ -502,6 +504,56 @@ const saveBackupStatus = async () => {
   }
 };
 
+// --- 新增：删除游戏逻辑 ---
+const showDeleteConfirm = async () => {
+  if (!gameDetails.value) return;
+
+  let imageInfoText = '';
+  let imageExists = false;
+  try {
+    // 调用后端检查图片是否存在
+    const imageCheckResult = await invoke('check_image_exist', { gameId: gameId.value });
+    console.log("Image check result:", imageCheckResult);
+    if (imageCheckResult?.full_path) {
+      imageInfoText = ` 图片路径: ${imageCheckResult.full_path}。`;
+      if (imageCheckResult.exists) {
+        imageInfoText += " 检测到图片文件存在，删除游戏时将一并删除该图片。";
+        imageExists = true;
+      } else {
+        imageInfoText += " 但未在文件系统中找到该图片。";
+      }
+    } else {
+      imageInfoText = " 未找到关联的图片信息。";
+    }
+  } catch (error) {
+    console.error('检查图片失败:', error);
+    imageInfoText = " 检查图片信息时出错，可能无法删除关联图片。";
+    // 即使检查失败，也允许用户尝试删除数据库记录
+  }
+
+  Modal.confirm({
+    title: '确认删除游戏?',
+    content: `确定要删除游戏 "${gameDetails.value.game_name || gameDetails.value.storage_name}" (ID: ${gameId.value}) 吗？${imageInfoText} 此操作不可恢复。`,
+    okText: '确认删除',
+    okType: 'danger',
+    cancelText: '取消',
+    async onOk() {
+      try {
+        console.log(`Attempting to delete game ID: ${gameId.value}`);
+        await invoke('delete_game', { gameId: gameId.value });
+        message.success(`游戏 (ID: ${gameId.value}) 已成功删除`);
+        // 删除成功后返回上一页
+        router.back();
+      } catch (error) {
+        console.error('删除游戏失败:', error);
+        message.error(`删除游戏失败: ${error}`);
+      }
+    },
+    onCancel() {
+      console.log('取消删除');
+    },
+  });
+};
 
 // --- 辅助函数 ---
 

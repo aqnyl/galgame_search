@@ -5,6 +5,9 @@ use crate::file_opr::parse::{get_toml_info, TomlInfo}; // 引入获取配置的�
 use std::path::Path;
 use serde_json::Value; // 引入 serde_json::Value
 use rusqlite::types::Value as SqlValue; // 引入 rusqlite 的 Value 用于参数
+use regex::Regex; // 引入 Regex
+use std::fs; // 引入文件系统操作
+use crate::sql_opr::db_info_update::check_image_exist; // 引入检查图片的函数
 
 // --- 数据结构定义 ---
 
@@ -337,4 +340,126 @@ pub fn update_galgame_update_info(
     } else {
         Ok(())
     }
+}
+
+/// 获取推荐的下一个备份存储名称 (格式如: 数字-xgal)。
+///
+/// # Arguments
+///
+/// * `app_handle` - Tauri 应用程序句柄。
+///
+/// # Returns
+///
+/// 返回推荐的存储名称字符串，例如 "100-xgal"。
+#[tauri::command]
+pub fn get_recommend_backup_name(app_handle: AppHandle) -> Result<String, String> {
+    // 1. 获取数据库路径
+    let toml_info: TomlInfo = get_toml_info(app_handle.clone())?;
+    let db_path_str = toml_info.data_base_path;
+    let db_path = Path::new(&db_path_str);
+
+    if !db_path.exists() {
+        return Err(format!("数据库文件不存在: {}", db_path_str));
+    }
+
+    // 2. 连接数据库
+    let conn = Connection::open(db_path)
+        .map_err(|e| format!("无法连接数据库 '{}': {}", db_path_str, e))?;
+
+    // 3. 查询所有 存储名称
+    let mut stmt = conn.prepare("SELECT 存储名称 FROM galgame_info")
+        .map_err(|e| format!("准备查询存储名称失败: {}", e))?;
+
+    let storage_names_iter = stmt.query_map([], |row| row.get::<usize, Option<String>>(0))
+        .map_err(|e| format!("执行查询存储名称失败: {}", e))?;
+
+    // 4. 解析并找到最大数字
+    let re = Regex::new(r"^(\d+)-xgal$").map_err(|e| format!("创建正则表达式失败: {}", e))?;
+    let mut max_num = 0;
+
+    for name_result in storage_names_iter {
+        if let Ok(Some(name)) = name_result {
+            if let Some(caps) = re.captures(&name) {
+                if let Some(num_str) = caps.get(1) {
+                    if let Ok(num) = num_str.as_str().parse::<i64>() {
+                        if num > max_num {
+                            max_num = num;
+                        }
+                    }
+                }
+            }
+        }
+        // 忽略查询错误或 None 值
+    }
+
+    // 5. 生成推荐名称
+    let recommend_name = format!("{}-xgal", max_num + 1);
+    Ok(recommend_name)
+}
+
+/// 删除指定 ID 的游戏记录及其关联信息（包括可能的图片文件）。
+///
+/// # Arguments
+///
+/// * `app_handle` - Tauri 应用程序句柄。
+/// * `game_id` - 要删除的游戏记录的 ID。
+///
+/// # Returns
+///
+/// 成功时返回 `Ok(())`，失败时返回错误信息字符串。
+#[tauri::command]
+pub fn delete_game(app_handle: AppHandle, game_id: i64) -> Result<(), String> {
+    // 1. 获取数据库路径等准备工作
+    let toml_info: TomlInfo = get_toml_info(app_handle.clone())?;
+    let db_path_str = toml_info.data_base_path;
+    let db_path = Path::new(&db_path_str);
+
+    if !db_path.exists() {
+        return Err(format!("数据库文件不存在: {}", db_path_str));
+    }
+
+    // 2. 检查图片是否存在（需要在删除数据库记录之前）
+    let image_check_result = check_image_exist(app_handle.clone(), game_id)?; // 调用之前添加的函数
+
+    // 3. 连接数据库并开启事务
+    let mut conn = Connection::open(db_path)
+        .map_err(|e| format!("无法连接数据库 '{}': {}", db_path_str, e))?;
+
+    let tx = conn.transaction().map_err(|e| format!("开启事务失败: {}", e))?;
+
+    // 4. 删除 galgame_info 和 update_info 中的记录
+    {
+        let rows_affected_galgame = tx.execute("DELETE FROM galgame_info WHERE id = ?1", params![game_id])
+            .map_err(|e| format!("删除 galgame_info (ID: {}) 失败: {}", game_id, e))?;
+
+        // 即使 update_info 可能没有对应记录，也尝试删除，忽略找不到的情况
+        tx.execute("DELETE FROM update_info WHERE id = ?1", params![game_id])
+            .map_err(|e| format!("删除 update_info (ID: {}) 失败: {}", game_id, e))?;
+
+        if rows_affected_galgame == 0 {
+            // 如果 galgame_info 没删掉任何行，可能 ID 不存在，回滚事务并报错
+            tx.rollback().map_err(|e| format!("回滚事务失败: {}", e))?;
+            return Err(format!("未找到 ID 为 {} 的游戏记录进行删除", game_id));
+        }
+    } // 限制生命周期
+
+    // 5. 提交事务
+    tx.commit().map_err(|e| format!("提交事务失败: {}", e))?;
+
+    // 6. 如果图片存在，尝试删除图片文件
+    if image_check_result.exists {
+        if let Some(full_path) = image_check_result.full_path {
+            match fs::remove_file(&full_path) {
+                Ok(_) => println!("成功删除图片文件: {}", full_path),
+                Err(e) => {
+                    // 删除文件失败不应阻止整个操作成功，但需要记录或通知
+                    eprintln!("警告：成功删除数据库记录，但删除图片 {} 失败: {}", full_path, e);
+                    // 可以选择性地将这个警告信息返回给前端
+                    // return Err(format!("数据库记录已删除，但删除图片 {} 失败: {}", full_path, e));
+                }
+            }
+        }
+    }
+
+    Ok(())
 }

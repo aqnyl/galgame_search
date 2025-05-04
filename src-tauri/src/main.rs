@@ -11,11 +11,11 @@ use file_opr::parse::{check_toml, get_toml_info, init_sqlite, update_toml};
 use file_opr::sys_func::{close_application, minimize_window, open_folder, toggle_maximize_window};
 use sql_opr::galgame_get::{get_paginated_games, get_paginated_games_names, get_game_details_by_id};
 // 新增：引入 galgame_update 模块的命令
-use sql_opr::galgame_update::{insert_galgame_info, update_galgame_info, update_galgame_update_info};
+use sql_opr::galgame_update::{insert_galgame_info, update_galgame_info, update_galgame_update_info, get_recommend_backup_name, delete_game};
 // 新增：引入 galgame_file_parse 模块的命令
 use sql_opr::galgame_file_parse::{file_parse_galgame, file_parse_backup_info, file_parse_image};
 // 新增：引入 db_info_update 模块的命令
-use sql_opr::db_info_update::{get_image_path, update_image_path};
+use sql_opr::db_info_update::{get_image_path, update_image_path, check_image_exist};
 // 引入 AppHandle 和 Manager trait 以便操作窗口
 use tauri::{WebviewWindowBuilder, WebviewUrl};
 
@@ -60,6 +60,10 @@ fn main() {
             get_game_details_by_id,
             // 新增的打开文件夹命令
             open_folder,
+            // 新增的推荐名称、图片检查和删除命令
+            get_recommend_backup_name,
+            check_image_exist,
+            delete_game,
         ])
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用时出错");

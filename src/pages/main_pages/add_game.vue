@@ -19,7 +19,10 @@
         </Col>
         <Col :span="12">
           <FormItem label="存储名称" name="存储名称">
-            <Input v-model:value="formState.存储名称" placeholder="请输入存储名称 (例如文件名)" />
+            <InputGroup compact>
+              <Input v-model:value="formState.存储名称" placeholder="请输入存储名称 (例如 99-xgal)" style="width: calc(100% - 130px)"/>
+              <Button type="dashed" @click="fetchRecommendName" style="width: 130px;">获取推荐名称</Button>
+            </InputGroup>
           </FormItem>
         </Col>
       </Row>
@@ -176,44 +179,80 @@
         </Col>
       </Row>
 
-      <!-- 快速填写 -->
-      <Divider orientation="left">快速填写</Divider>
-      <Row :gutter="16" align="bottom" style="margin-bottom: 16px;">
-        <Col :span="18">
-          <FormItem label="游戏路径 (目录)" name="quick_fill_game_path">
-             <Input v-model:value="formState.quick_fill_game_path" placeholder="请输入游戏文件夹路径" />
-          </FormItem>
+      <!-- 快速填写 - 修改布局，添加拖拽区域 -->
+      <Divider orientation="left">快速填写 (支持拖拽)</Divider>
+
+      <!-- 游戏路径 -->
+      <Row :gutter="16" align="top" class="quick-fill-row">
+        <Col :span="8">
+          <div
+            ref="gameDropZoneRef"
+            class="drop-zone game-drop-zone"
+            :class="{ 'drag-over': isWindowDraggingOver }"
+            @dragover.prevent
+            @drop.prevent="handleDomDrop($event, 'game')"
+          >
+             <p v-if="!isWindowDraggingOver">拖拽<br/>游戏目录<br/>到此处</p>
+             <p v-else>松开鼠标<br/>放置文件</p>
+          </div>
         </Col>
-        <Col :span="6">
-           <FormItem>
+        <Col :span="16">
+          <FormItem label="游戏路径 (目录)" name="quick_fill_game_path" class="quick-fill-form-item">
+             <Input v-model:value="formState.quick_fill_game_path" placeholder="输入或拖拽游戏文件夹路径" />
+          </FormItem>
+          <FormItem class="quick-fill-button-item">
              <Button type="dashed" @click="handleParseGamePath" style="width: 100%;">解析游戏</Button>
-           </FormItem>
+          </FormItem>
         </Col>
       </Row>
-      <Row :gutter="16" align="bottom" style="margin-bottom: 16px;">
-        <Col :span="18">
-          <FormItem label="备份路径 (文件或目录)" name="quick_fill_archive_path">
-             <Input v-model:value="formState.quick_fill_archive_path" placeholder="请输入备份压缩包文件或 restic 备份目录路径" />
-          </FormItem>
+
+      <!-- 备份路径 -->
+      <Row :gutter="16" align="top" class="quick-fill-row">
+        <Col :span="8">
+          <div
+            ref="archiveDropZoneRef"
+            class="drop-zone archive-drop-zone"
+            :class="{ 'drag-over': isWindowDraggingOver }"
+            @dragover.prevent
+            @drop.prevent="handleDomDrop($event, 'archive')"
+          >
+             <p v-if="!isWindowDraggingOver">拖拽<br/>备份文件/目录<br/>到此处</p>
+             <p v-else>松开鼠标<br/>放置文件</p>
+          </div>
         </Col>
-        <Col :span="6">
-           <FormItem>
+        <Col :span="16">
+          <FormItem label="备份路径 (文件或目录)" name="quick_fill_archive_path" class="quick-fill-form-item">
+             <Input v-model:value="formState.quick_fill_archive_path" placeholder="输入或拖拽备份压缩包文件或 restic 目录" />
+          </FormItem>
+           <FormItem class="quick-fill-button-item">
              <Button type="dashed" @click="handleParseArchivePath" style="width: 100%;">解析备份</Button>
            </FormItem>
         </Col>
       </Row>
-      <Row :gutter="16" align="bottom">
-        <Col :span="18">
-          <FormItem label="图片路径 (文件)" name="quick_fill_image_path">
-             <Input v-model:value="formState.quick_fill_image_path" placeholder="请输入备份图片文件路径" />
-          </FormItem>
-        </Col>
-        <Col :span="6">
-           <FormItem>
-             <Button type="dashed" @click="handleParseImagePath" style="width: 100%;">解析图片</Button>
+
+       <!-- 图片路径 -->
+       <Row :gutter="16" align="top" class="quick-fill-row">
+         <Col :span="8">
+           <div
+             ref="imageDropZoneRef"
+             class="drop-zone image-drop-zone"
+             :class="{ 'drag-over': isWindowDraggingOver }"
+             @dragover.prevent
+             @drop.prevent="handleDomDrop($event, 'image')"
+           >
+              <p v-if="!isWindowDraggingOver">拖拽<br/>图片文件<br/>到此处</p>
+              <p v-else>松开鼠标<br/>放置文件</p>
+           </div>
+         </Col>
+         <Col :span="16">
+           <FormItem label="图片路径 (文件)" name="quick_fill_image_path" class="quick-fill-form-item">
+              <Input v-model:value="formState.quick_fill_image_path" placeholder="输入或拖拽备份图片文件路径" />
            </FormItem>
-        </Col>
-      </Row>
+            <FormItem class="quick-fill-button-item">
+              <Button type="dashed" @click="handleParseImagePath" style="width: 100%;">解析图片</Button>
+            </FormItem>
+         </Col>
+       </Row>
 
       <!-- 提交按钮 -->
       <FormItem :wrapper-col="{ span: 24 }" style="text-align: center; margin-top: 32px;">
@@ -225,7 +264,7 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue';
+import { ref, reactive, onMounted, onUnmounted } from 'vue';
 import {
   Form,
   FormItem,
@@ -240,12 +279,22 @@ import {
   Divider,
   Row,
   Col,
-  message // 用于提交后的反馈
+  message,
+  InputGroup
 } from 'ant-design-vue';
 // 导入 Tauri 的 invoke 函数
 import { invoke } from '@tauri-apps/api/core';
+// 导入 Tauri 事件监听相关
+import { listen, TauriEvent } from '@tauri-apps/api/event';
 // 导入 dayjs 用于日期处理
 import dayjs from 'dayjs';
+
+// --- 新增 Refs for drop zones ---
+const gameDropZoneRef = ref(null);
+const archiveDropZoneRef = ref(null);
+const imageDropZoneRef = ref(null);
+// --- 新增：拖拽状态管理 ---
+const isWindowDraggingOver = ref(false); // 窗口全局拖拽状态
 
 // 表单的响应式状态
 const formRef = ref(); // 用于访问表单实例方法 (如 resetFields)
@@ -381,26 +430,146 @@ const setToday = (fieldName) => {
   message.success(`${fieldName} 已设置为今天日期`);
 };
 
+// --- 新增：Tauri 窗口级拖拽事件处理器 ---
+const handleTauriDragEnter = () => {
+    console.log('Tauri DRAG_ENTER event received.');
+    if (!isWindowDraggingOver.value) {
+        isWindowDraggingOver.value = true;
+        console.log('Setting window drag-over state.');
+    }
+};
+
+const handleTauriDragLeave = () => {
+    console.log('Tauri DRAG_LEAVE or DRAG_DROP_CANCELLED event received.');
+    // DRAG_LEAVE 或 DRAG_DROP_CANCELLED 都意味着拖拽结束或移出窗口
+    if (isWindowDraggingOver.value) {
+        isWindowDraggingOver.value = false;
+        console.log('Resetting window drag-over state.');
+    }
+};
+
+const handleDomDrop = (event, zoneName) => {
+  // DOM drop 仅用于阻止默认行为, 并提供调试信息
+  event.preventDefault();
+  console.log(`DOM Drop detected on zone: ${zoneName}.`);
+};
+
+// --- 新增：Tauri 文件拖放事件处理器 (核心逻辑) ---
+const handleFileDropEvent = async (event) => {
+  console.log('Tauri DRAG_DROP event received, payload:', JSON.stringify(event.payload));
+  const dropPosition = event.payload.position;
+  let determinedZone = null; // 用于存储判断出的区域
+
+  // 重置全局拖拽状态
+  isWindowDraggingOver.value = false;
+
+  if (event.payload && Array.isArray(event.payload.paths) && event.payload.paths.length > 0 && dropPosition) {
+    const droppedPath = event.payload.paths[0];
+
+    // --- 使用坐标判断目标区域 ---
+    const zones = [
+        { name: 'game', ref: gameDropZoneRef.value },
+        { name: 'archive', ref: archiveDropZoneRef.value },
+        { name: 'image', ref: imageDropZoneRef.value },
+    ];
+
+    for (const zone of zones) {
+        if (zone.ref) {
+            const rect = zone.ref.getBoundingClientRect();
+            if (
+                dropPosition.x >= rect.left &&
+                dropPosition.x <= rect.right &&
+                dropPosition.y >= rect.top &&
+                dropPosition.y <= rect.bottom
+            ) {
+                determinedZone = zone.name;
+                console.log(`Drop detected inside zone: ${determinedZone}`);
+                break; // 找到第一个匹配的区域即可
+            }
+        }
+    }
+
+    console.log(`Path dropped: ${droppedPath}. Determined zone: ${determinedZone}`);
+
+    if (determinedZone) {
+      try {
+          if (determinedZone === 'game') {
+            formState.quick_fill_game_path = droppedPath;
+            await handleParseGamePath(); // 自动调用解析
+          } else if (determinedZone === 'archive') {
+            formState.quick_fill_archive_path = droppedPath;
+            await handleParseArchivePath(); // 自动调用解析
+          } else if (determinedZone === 'image') {
+            formState.quick_fill_image_path = droppedPath;
+            await handleParseImagePath(); // 自动调用解析
+          }
+          message.success(`路径已填入 ${determinedZone} 输入框并尝试解析`);
+      } catch (e) {
+          console.error(`Error auto-parsing after drop on ${determinedZone}:`, e);
+          // 解析函数内部已经有 message.error，这里可以不再重复提示
+      }
+    } else {
+      console.warn('Drop occurred, but could not determine target zone based on coordinates.');
+      message.warn('文件已拖放，但未能确定目标区域，请确保鼠标在目标框内松开');
+    }
+  } else {
+    console.warn('Received DRAG_DROP event, but payload paths or position is invalid:', event.payload);
+  }
+};
+
+// --- 新增：设置 Tauri 事件监听 ---
+let unlistenDrop = null;
+let unlistenEnter = null;
+let unlistenLeave = null;
+let unlistenCancel = null;
+
+onMounted(async () => {
+  try {
+    unlistenDrop = await listen(TauriEvent.DRAG_DROP, handleFileDropEvent);
+    console.log('Started listening for TauriEvent.DRAG_DROP.');
+    unlistenEnter = await listen(TauriEvent.DRAG_ENTER, handleTauriDragEnter);
+    console.log('Started listening for TauriEvent.DRAG_ENTER.');
+    unlistenLeave = await listen(TauriEvent.DRAG_LEAVE, handleTauriDragLeave);
+    console.log('Started listening for TauriEvent.DRAG_LEAVE.');
+    unlistenCancel = await listen(TauriEvent.DRAG_DROP_CANCELLED, handleTauriDragLeave); // 取消也视为离开
+    console.log('Started listening for TauriEvent.DRAG_DROP_CANCELLED.');
+  } catch (e) {
+    console.error("Failed to listen for Tauri drag/drop events:", e?.message || e);
+    message.error(`无法监听文件拖放事件: ${e?.message || e}`);
+  }
+});
+
+// --- 新增：移除 Tauri 事件监听 ---
+onUnmounted(() => {
+  if (unlistenDrop) unlistenDrop();
+  if (unlistenEnter) unlistenEnter();
+  if (unlistenLeave) unlistenLeave();
+  if (unlistenCancel) unlistenCancel();
+  console.log('Stopped listening for Tauri drag/drop events.');
+});
+
 // --- 修改：处理游戏路径解析 ---
 const handleParseGamePath = async () => {
   const pathStr = formState.quick_fill_game_path;
   if (!pathStr) {
-    message.warn('请输入游戏路径 (目录)');
-    return;
+    message.warn('请输入或拖拽游戏路径 (目录)'); // 修改提示
+    return; // 返回 undefined 表示未执行或失败
   }
   console.log('开始解析游戏路径:', pathStr);
   try {
     const result = await invoke('file_parse_galgame', { pathStr });
     console.log('游戏路径解析结果:', result);
     formState.游戏名称 = result.game_name;
-    // 修改：直接使用后端返回的字节数
     formState.大小 = result.size;
     formState.上传时间 = result.upload_time;
     formState.密码 = result.password;
     message.success('游戏信息已填入');
+    return true; // 返回 true 表示成功
   } catch (error) {
     console.error('解析游戏路径失败:', error);
-    message.error(`解析游戏路径失败: ${error}`);
+    const errorMsg = typeof error === 'string' ? error : (error.message || '未知错误');
+    message.error(`解析游戏路径失败: ${errorMsg}`);
+    throw error; // 抛出错误，让调用者 (handleFileDropEvent) 知道失败
   }
 };
 
@@ -408,7 +577,7 @@ const handleParseGamePath = async () => {
 const handleParseArchivePath = async () => {
   const pathStr = formState.quick_fill_archive_path;
   if (!pathStr) {
-    message.warn('请输入备份路径 (文件或目录)');
+    message.warn('请输入或拖拽备份路径 (文件或目录)'); // 修改提示
     return;
   }
   console.log('开始解析备份路径:', pathStr);
@@ -416,22 +585,22 @@ const handleParseArchivePath = async () => {
     const result = await invoke('file_parse_backup_info', { pathStr });
     console.log('备份路径解析结果:', result);
     formState.存储名称 = result.storage_name;
-    // 修改：直接使用后端返回的字节数
     formState.压缩大小 = result.compressed_size;
-    // 尝试匹配 Select 的 value
     const formatLower = result.compression_format.toLowerCase();
     if (['zip', 'rar', '7z', 'restic', 'other'].includes(formatLower)) {
         formState.压缩格式 = formatLower;
     } else if (formatLower) {
-        // 如果后端返回了其他后缀，可以设为 other 或保留原样（如果 Select 支持）
-        formState.压缩格式 = 'other'; // 或者 formState.压缩格式 = result.compression_format;
+        formState.压缩格式 = 'other';
     } else {
-        formState.压缩格式 = undefined; // 如果没有后缀
+        formState.压缩格式 = undefined;
     }
     message.success('备份信息已填入');
+    return true;
   } catch (error) {
     console.error('解析备份路径失败:', error);
-    message.error(`解析备份路径失败: ${error}`);
+    const errorMsg = typeof error === 'string' ? error : (error.message || '未知错误');
+    message.error(`解析备份路径失败: ${errorMsg}`);
+    throw error;
   }
 };
 
@@ -439,7 +608,7 @@ const handleParseArchivePath = async () => {
 const handleParseImagePath = async () => {
   const pathStr = formState.quick_fill_image_path;
   if (!pathStr) {
-    message.warn('请输入图片路径 (文件)');
+    message.warn('请输入或拖拽图片路径 (文件)'); // 修改提示
     return;
   }
   console.log('开始解析图片路径:', pathStr);
@@ -448,9 +617,26 @@ const handleParseImagePath = async () => {
     console.log('图片路径解析结果:', result);
     formState.image_name = result.image_name;
     message.success('图片名称已填入');
+    return true;
   } catch (error) {
     console.error('解析图片路径失败:', error);
-    message.error(`解析图片路径失败: ${error}`);
+    const errorMsg = typeof error === 'string' ? error : (error.message || '未知错误');
+    message.error(`解析图片路径失败: ${errorMsg}`);
+    throw error;
+  }
+};
+
+// --- 获取推荐存储名称 ---
+const fetchRecommendName = async () => {
+  try {
+    const name = await invoke('get_recommend_backup_name');
+    formState.存储名称 = name;
+    message.success('已获取推荐存储名称');
+    // 可选：手动触发一次该字段的验证
+    formRef.value?.validateFields(['存储名称']);
+  } catch (error) {
+    console.error('获取推荐存储名称失败:', error);
+    message.error(`获取推荐存储名称失败: ${error}`);
   }
 };
 </script>
@@ -547,6 +733,76 @@ const handleParseImagePath = async () => {
 
 /* 移除旧的拖放区域样式 */
 /* .drop-zone { ... } */
+
+/* 确保日期按钮和输入框在同一行 */
+:deep(.ant-form-item-control-input-content > .ant-row) {
+  display: flex;
+  flex-wrap: nowrap; /* 防止换行 */
+  align-items: center; /* 垂直居中对齐 */
+}
+
+/* --- 新增：拖拽区域样式 --- */
+.drop-zone {
+  border: 2px dashed rgba(255, 255, 255, 0.4);
+  border-radius: 8px;
+  padding: 10px; /* 减少内边距以适应布局 */
+  text-align: center;
+  cursor: default;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+  color: rgba(255, 255, 255, 0.7);
+  height: 100%; /* 使其高度与右侧内容对齐 */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 90px; /* 保证一个最小高度，大致等于输入框+按钮高度 */
+  background-color: rgba(255, 255, 255, 0.05); /* 轻微背景色 */
+}
+
+.drop-zone:hover {
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+.drop-zone.drag-over {
+  background-color: rgba(25, 118, 210, 0.2); /* 使用主题蓝色调的半透明背景 */
+  border-color: #1890ff; /* Ant Design 主题蓝 */
+  color: #fff;
+}
+
+.drop-zone p {
+    margin-bottom: 0;
+    font-size: 13px; /* 稍小字体 */
+    line-height: 1.4;
+}
+
+/* --- 新增：快速填写区域布局调整 --- */
+.quick-fill-row {
+  margin-bottom: 20px !important; /* 增加行间距 */
+}
+
+/* 移除右侧 FormItem 默认的 marginBottom，以便更精确控制 */
+.quick-fill-form-item {
+  margin-bottom: 8px !important;
+}
+.quick-fill-button-item {
+  margin-bottom: 0 !important;
+}
+
+/* 调整右侧输入框和按钮的 label (如果需要) 和 wrapper */
+:deep(.quick-fill-row .ant-form-item-label) {
+   padding-bottom: 4px; /* 减少标签下的空间 */
+}
+
+/* 强制按钮使用深色主题下的虚线按钮样式 */
+:deep(.ant-btn-dashed) {
+    border-color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.75);
+    background: transparent;
+}
+:deep(.ant-btn-dashed:hover),
+:deep(.ant-btn-dashed:focus) {
+    border-color: #1890ff;
+    color: #1890ff;
+}
 
 /* 确保日期按钮和输入框在同一行 */
 :deep(.ant-form-item-control-input-content > .ant-row) {
