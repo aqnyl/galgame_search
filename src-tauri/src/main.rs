@@ -28,7 +28,7 @@ fn main() {
                 .title("galgame_search") // 设置窗口标题
                 .inner_size(1200.0, 800.0) // 修改窗口初始大小为 1200x800
                 .decorations(false) // 禁用窗口装饰（边框和标题栏）
-                .drag_and_drop(false)
+                .drag_and_drop(true)
                 .build()?; // 构建窗口，如果失败则返回错误
             // 设置窗口最小尺寸为 830x630 逻辑像素
             window.set_min_size(Some(tauri::LogicalSize::new(830.0, 630.0)))?;

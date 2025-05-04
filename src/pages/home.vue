@@ -84,18 +84,13 @@ import { ref, h } from 'vue';
 // 引入需要的 Ant Design Vue 组件
 import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button as AButton, message } from 'ant-design-vue'; // 重命名 Button 避免冲突
 // 引入 Ant Design 图标
-import { HomeOutlined, PlusSquareOutlined, SettingOutlined, MinusOutlined, BorderOutlined, CloseOutlined } from '@ant-design/icons-vue'; // 新增图标导入
+import { HomeOutlined, PlusSquareOutlined, SettingOutlined, MinusOutlined, BorderOutlined, CloseOutlined } from '@ant-design/icons-vue'; // 移除 FileTextOutlined
 // 引入设置页面组件
 import SettingsPage from './main_pages/settings.vue';
 // 新增：导入主页内容组件
 import HomePage from './main_pages/home_page.vue';
 // 编辑 2: 导入 AddGamePage 组件
 import AddGamePage from './main_pages/add_game.vue';
-// 导入 Tauri 的 invoke 函数
-import { invoke } from '@tauri-apps/api/core';
-// 导入 Tauri 窗口操作 API (如果需要实现逻辑)
-// import { appWindow } from '@tauri-apps/api/window';
-
 
 // 当前选中的菜单项 key
 const currentMenuItem = ref(['home']);
