@@ -80,7 +80,7 @@ pub fn check_toml(app_handle: AppHandle) -> bool {
 /// 初始化应用程序所需的 SQLite 数据库和配置文件。
 ///
 /// 如果数据库或配置文件不存在，此函数将创建它们。
-/// 它会创建 `galgame_info` 表（如果尚不存在），并生成一个包含默认设置的 `config.toml` 文件。
+/// 它会创建 `galgame_info`, `update_info`, 和 `basic_info` 这三个表（如果尚不存在），并生成一个包含默认设置的 `config.toml` 文件。
 ///
 /// # Arguments
 ///
@@ -111,26 +111,53 @@ pub fn init_sqlite(app_handle: AppHandle) -> Result<(), String> { // 返回 Resu
 
     match Connection::open(&db_path) {
         Ok(conn) => {
-            let create_table_sql = "
+            let create_galgame_info_sql = "
             CREATE TABLE IF NOT EXISTS galgame_info (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 大小 INTEGER,
                 生肉 INTEGER,
-                压缩格式 INTEGER,
+                压缩格式 TEXT, -- Changed from INTEGER to TEXT
                 压缩大小 INTEGER,
                 上传时间 TEXT,
                 密码 TEXT,
                 存储名称 TEXT,
                 补充说明 TEXT,
                 特殊标签 TEXT,
-                image_path TEXT,
+                image_name TEXT, -- Changed from image_path
                 image_url TEXT,
-                img_url_preview TEXT
+                img_url_preview TEXT,
+                \"游戏名称\" TEXT -- Added
             );";
 
-            match conn.execute(create_table_sql, []) {
+            let create_update_info_sql = "
+            CREATE TABLE IF NOT EXISTS update_info (
+                id INTEGER PRIMARY KEY, -- References galgame_info(id)
+                \"123_status\" INTEGER,
+                \"123_update_time\" TEXT,
+                \"123_backup_type\" TEXT,
+                \"123_explain\" TEXT,
+                baidu_status INTEGER,
+                baidu_update_time TEXT,
+                baidu_explain TEXT,
+                baidu_backup_type TEXT,
+                FOREIGN KEY (id) REFERENCES galgame_info (id) ON DELETE CASCADE
+            );";
+
+            let create_basic_info_sql = "
+            CREATE TABLE IF NOT EXISTS basic_info (
+                image_path TEXT
+            );";
+
+            // Execute all create table statements
+            match conn.execute_batch(
+                &format!("{}; {}; {};",
+                    create_galgame_info_sql,
+                    create_update_info_sql,
+                    create_basic_info_sql
+                )
+            ) {
                 Ok(_) => {
-                    println!("数据库表 'galgame_info' 初始化成功或已存在。");
+                    println!("数据库表 'galgame_info', 'update_info', 'basic_info' 初始化成功或已存在。");
                     let config_path = app_data_path.join(CONFIG_FILE_NAME);
                     let db_path_str_for_toml = db_path.display().to_string();
 

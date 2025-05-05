@@ -285,7 +285,7 @@ import {
 // 导入 Tauri 的 invoke 函数
 import { invoke } from '@tauri-apps/api/core';
 // 导入 Tauri 事件监听相关
-import { listen, TauriEvent } from '@tauri-apps/api/event';
+import { listen } from '@tauri-apps/api/event';
 // 导入 dayjs 用于日期处理
 import dayjs from 'dayjs';
 
@@ -525,14 +525,15 @@ let unlistenCancel = null;
 
 onMounted(async () => {
   try {
-    unlistenDrop = await listen(TauriEvent.DRAG_DROP, handleFileDropEvent);
-    console.log('Started listening for TauriEvent.DRAG_DROP.');
-    unlistenEnter = await listen(TauriEvent.DRAG_ENTER, handleTauriDragEnter);
-    console.log('Started listening for TauriEvent.DRAG_ENTER.');
-    unlistenLeave = await listen(TauriEvent.DRAG_LEAVE, handleTauriDragLeave);
-    console.log('Started listening for TauriEvent.DRAG_LEAVE.');
-    unlistenCancel = await listen(TauriEvent.DRAG_DROP_CANCELLED, handleTauriDragLeave); // 取消也视为离开
-    console.log('Started listening for TauriEvent.DRAG_DROP_CANCELLED.');
+    // 使用明确的字符串事件名称
+    unlistenDrop = await listen('tauri://drag-drop', handleFileDropEvent);
+    console.log('Started listening for tauri://drag-drop.');
+    unlistenEnter = await listen('tauri://drag-enter', handleTauriDragEnter);
+    console.log('Started listening for tauri://drag-enter.');
+    unlistenLeave = await listen('tauri://drag-leave', handleTauriDragLeave);
+    console.log('Started listening for tauri://drag-leave.');
+    unlistenCancel = await listen('tauri://drag-drop-cancelled', handleTauriDragLeave); // 取消也视为离开
+    console.log('Started listening for tauri://drag-drop-cancelled.');
   } catch (e) {
     console.error("Failed to listen for Tauri drag/drop events:", e?.message || e);
     message.error(`无法监听文件拖放事件: ${e?.message || e}`);

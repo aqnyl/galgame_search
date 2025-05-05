@@ -1,5 +1,5 @@
-use rusqlite::{Connection, Result as SqlResult, params, Error as RusqliteError, OptionalExtension};
-use serde::Serialize;
+use rusqlite::{Connection, Result as SqlResult, params, Error as RusqliteError, OptionalExtension, ToSql};
+use serde::{Serialize, Deserialize};
 use tauri::AppHandle;
 use crate::file_opr::parse::{get_toml_info, TomlInfo}; // 引入获取配置的方法和结构体
 use std::path::Path;
@@ -75,6 +75,19 @@ pub struct PaginatedGamesResponse {
     current_page: i32,
     page_size: i32,
     total_items: i64,
+}
+
+// 新增：用于接收前端高级搜索条件的结构体
+#[derive(Deserialize, Debug, Default)] // 添加 Default
+pub struct AdvancedSearchFilters {
+    keyword: Option<String>,
+    search_field: Option<String>, // "game_name", "storage_name", "both"
+    status_123: Option<i64>,      // 0 or 1
+    status_baidu: Option<i64>,     // 0 or 1
+    size_min_bytes: Option<i64>,
+    size_max_bytes: Option<i64>,
+    update_time_start: Option<String>, // "YYYY-MM-DD HH:MM:SS"
+    update_time_end: Option<String>,   // "YYYY-MM-DD HH:MM:SS"
 }
 
 /// 从数据库获取分页后的游戏信息。
@@ -436,6 +449,197 @@ pub fn get_game_details_by_id(app_handle: AppHandle, id: i64) -> Result<Option<G
     };
 
     Ok(Some(details))
+}
+
+// 新增：高级搜索命令
+#[tauri::command]
+pub fn advanced_search_games(
+    app_handle: AppHandle,
+    filters: AdvancedSearchFilters,
+    page_num: i32,
+    page_size: i32,
+) -> Result<PaginatedGamesResponse, String> {
+    if page_num < 1 || page_size < 1 {
+        return Err("页码和每页大小必须是正数。".to_string());
+    }
+
+    // 1. 获取数据库路径
+    let toml_info: TomlInfo = get_toml_info(app_handle.clone())?;
+    let db_path_str = toml_info.data_base_path;
+    let db_path = Path::new(&db_path_str);
+
+    if !db_path.exists() {
+        return Err(format!("数据库文件不存在: {}", db_path_str));
+    }
+
+    // 2. 连接数据库
+    let conn = Connection::open(db_path)
+        .map_err(|e| format!("无法连接数据库 '{}': {}", db_path_str, e))?;
+
+    // 2.5 查询基础图片路径
+    let base_image_path: Option<String> = conn.query_row(
+        "SELECT image_path FROM basic_info LIMIT 1",
+        [],
+        |row| row.get(0)
+    ).optional()
+     .map_err(|e| format!("查询基础图片路径失败: {}", e))?;
+
+    // 3. 构建 WHERE 子句和参数
+    let mut where_clauses: Vec<String> = Vec::new();
+    let mut query_params: Vec<Box<dyn ToSql>> = Vec::new();
+
+    // 关键字搜索
+    if let Some(keyword) = &filters.keyword {
+        if !keyword.is_empty() {
+            let pattern = format!("%{}%", keyword);
+            match filters.search_field.as_deref() {
+                Some("game_name") => {
+                    where_clauses.push(format!("g.\"游戏名称\" LIKE ?{}", query_params.len() + 1));
+                    query_params.push(Box::new(pattern));
+                }
+                Some("storage_name") => {
+                    where_clauses.push(format!("g.存储名称 LIKE ?{}", query_params.len() + 1));
+                    query_params.push(Box::new(pattern));
+                }
+                _ => { // "both" or invalid/None
+                    where_clauses.push(format!("(g.\"游戏名称\" LIKE ?{} OR g.存储名称 LIKE ?{})", query_params.len() + 1, query_params.len() + 2));
+                    query_params.push(Box::new(pattern.clone()));
+                    query_params.push(Box::new(pattern));
+                }
+            }
+        }
+    }
+
+    // 123 状态
+    if let Some(status) = filters.status_123 {
+        // 只有当 update_info 存在对应记录且状态匹配时才返回
+        where_clauses.push(format!("u.\"123_status\" = ?{}", query_params.len() + 1));
+        query_params.push(Box::new(status));
+    }
+
+    // Baidu 状态
+    if let Some(status) = filters.status_baidu {
+        where_clauses.push(format!("u.baidu_status = ?{}", query_params.len() + 1));
+        query_params.push(Box::new(status));
+    }
+
+    // 游戏大小
+    if let Some(min_size) = filters.size_min_bytes {
+        where_clauses.push(format!("g.大小 >= ?{}", query_params.len() + 1));
+        query_params.push(Box::new(min_size));
+    }
+    if let Some(max_size) = filters.size_max_bytes {
+        where_clauses.push(format!("g.大小 <= ?{}", query_params.len() + 1));
+        query_params.push(Box::new(max_size));
+    }
+
+    // 备份更新时间 (检查 123 或 Baidu 的更新时间)
+    let mut time_conditions: Vec<String> = Vec::new();
+    if let Some(start_time) = &filters.update_time_start {
+        let start_param_index = query_params.len() + 1;
+        time_conditions.push(format!("(u.\"123_update_time\" >= ?{} OR u.baidu_update_time >= ?{0})", start_param_index));
+        query_params.push(Box::new(start_time.clone()));
+    }
+    if let Some(end_time) = &filters.update_time_end {
+        let end_param_index = query_params.len() + 1;
+        time_conditions.push(format!("(u.\"123_update_time\" <= ?{} OR u.baidu_update_time <= ?{0})", end_param_index));
+        query_params.push(Box::new(end_time.clone()));
+    }
+    if !time_conditions.is_empty() {
+        where_clauses.push(format!("({})", time_conditions.join(" AND ")));
+    }
+
+    // 组合 WHERE 子句
+    let where_sql = if where_clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", where_clauses.join(" AND "))
+    };
+
+    // 4. 计算满足条件的总记录数
+    // 注意：需要 LEFT JOIN 以包含所有 galgame_info，即使 update_info 中没有对应项，
+    // 但 WHERE 子句中对 u 表字段的筛选会隐式地要求 JOIN 成功（除非是用 IS NULL）。
+    // 如果状态筛选是可选的（比如允许 NULL），查询会更复杂。
+    // 目前的逻辑是，如果筛选了备份状态或时间，则必须在 update_info 中有匹配项。
+    let count_query = format!(
+        "SELECT COUNT(DISTINCT g.id) FROM galgame_info g LEFT JOIN update_info u ON g.id = u.id {}",
+        where_sql
+    );
+    // 修改：将 Box<dyn ToSql> 转换为 &[&dyn ToSql]
+    let params_ref: Vec<&dyn ToSql> = query_params.iter().map(|p| p.as_ref() as &dyn ToSql).collect();
+    let total_items: i64 = conn.query_row(&count_query, &params_ref[..], |row| row.get(0))
+        // 修改：移除参数列表的 Debug 打印
+        .map_err(|e| format!("查询高级搜索结果总记录数失败: {}", e))?;
+
+
+    // 5. 计算总页数
+    let total_pages = if total_items == 0 {
+        1
+    } else {
+        ((total_items as f64 / page_size as f64).ceil()) as i32
+    };
+
+    // 6. 计算偏移量
+    let offset = (page_num - 1) * page_size;
+
+    // 7. 执行分页查询 (带搜索条件)
+    // 使用 LEFT JOIN 获取所有 galgame 信息，即使 update_info 中没有匹配项
+    // 但 WHERE 条件会根据需要过滤
+    let select_query = format!("SELECT DISTINCT g.id, g.大小, g.生肉, g.压缩格式, g.压缩大小, g.上传时间, g.密码, g.存储名称, g.补充说明, g.特殊标签, g.image_name, g.image_url, g.img_url_preview, g.\"游戏名称\" \n        FROM galgame_info g \n        LEFT JOIN update_info u ON g.id = u.id \n        {} \n        ORDER BY g.id ASC \n        LIMIT ?{} OFFSET ?{};",
+        where_sql,
+        query_params.len() + 1, // LIMIT param index
+        query_params.len() + 2  // OFFSET param index
+    );
+
+    let mut final_params = query_params;
+    final_params.push(Box::new(page_size));
+    final_params.push(Box::new(offset));
+
+    // 修改：将 Box<dyn ToSql> 转换为 &[&dyn ToSql]
+    let final_params_ref: Vec<&dyn ToSql> = final_params.iter().map(|p| p.as_ref() as &dyn ToSql).collect();
+    let mut stmt = conn.prepare(&select_query)
+        // 修改：移除参数列表的 Debug 打印
+        .map_err(|e| format!("准备高级搜索分页查询语句失败: {}", e))?;
+
+    let game_iter = stmt.query_map(&final_params_ref[..], |row| {
+        let image_name: Option<String> = row.get(10)?;
+        let full_image_path = match (&base_image_path, &image_name) {
+            (Some(base), Some(name)) if !name.is_empty() => {
+                Some(Path::new(base).join(name).to_string_lossy().into_owned())
+            },
+            _ => None,
+        };
+        Ok(GameInfo {
+            id: row.get(0)?,
+            size: row.get(1)?,
+            raw: row.get(2)?,
+            compression_format: row.get(3)?,
+            compressed_size: row.get(4)?,
+            upload_time: row.get(5)?,
+            password: row.get(6)?,
+            storage_name: row.get(7)?,
+            description: row.get(8)?,
+            special_tags: row.get(9)?,
+            image_name,
+            full_image_path,
+            image_url: row.get(11)?,
+            img_url_preview: row.get(12)?,
+            game_name: row.get(13)?,
+        })
+    }).map_err(|e| format!("执行高级搜索分页查询失败: {}", e))?;
+
+    // 收集结果
+    let games: Vec<GameInfo> = game_iter.collect::<SqlResult<Vec<GameInfo>>>()
+        .map_err(|e| format!("处理高级搜索查询结果失败: {}", e))?;
+
+    // 8. 构建并返回响应
+    Ok(PaginatedGamesResponse {
+        games,
+        total_pages,
+        current_page: page_num,
+        page_size,
+        total_items,
+    })
 }
 
 

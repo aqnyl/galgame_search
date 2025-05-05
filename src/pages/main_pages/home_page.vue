@@ -4,9 +4,16 @@
     <div class="controls-area">
       <span class="page-size-label">每页显示:</span>
       <Select v-model:value="pageSize" style="width: 100px" :options="pageSizeOptions" @change="handlePageSizeChange" />
-      <!-- 新增：显示当前搜索状态 -->
-      <span v-if="props.searchTerm" class="search-term-display">
+      <!-- 高级搜索按钮 -->
+      <Button type="primary" @click="openAdvancedSearch" style="margin-left: 15px;">高级搜索</Button>
+      <!-- 显示当前搜索状态 -->
+      <span v-if="props.searchTerm && !currentAdvancedFilters" class="search-term-display">
         搜索 "{{ props.searchTerm }}" 的结果:
+      </span>
+      <!-- 显示高级搜索状态 -->
+      <span v-if="currentAdvancedFilters" class="search-term-display">
+        高级搜索结果
+        <Button type="link" size="small" @click="clearAdvancedSearch">(清除条件)</Button>
       </span>
     </div>
 
@@ -37,13 +44,14 @@
 
     <!-- 无数据提示 -->
     <div v-else class="no-data">
-      <!-- 修改：根据是否有搜索词显示不同提示 -->
-      <p v-if="props.searchTerm">没有找到与 "{{ props.searchTerm }}" 相关的游戏。</p>
-      <p v-else>没有找到游戏数据。</p>
+      <!-- 修改：根据是否有搜索词或高级搜索条件显示不同提示 -->
+       <p v-if="currentAdvancedFilters">根据当前高级搜索条件，没有找到游戏。</p>
+       <p v-else-if="props.searchTerm">没有找到与 "{{ props.searchTerm }}" 相关的游戏。</p>
+       <p v-else>没有找到游戏数据。</p>
     </div>
 
     <!-- 分页控件 -->
-    <div v-if="!loading && totalPages > 1" class="pagination-area">
+    <div v-if="!loading && totalItems > 0 && totalPages > 1" class="pagination-area">
       <Pagination
         v-model:current="currentPage"
         :page-size="pageSize"
@@ -52,14 +60,23 @@
         @change="handlePageChange"
       />
     </div>
+
+    <!-- 高级搜索弹窗 -->
+    <AdvancedSearch
+      :visible="advancedSearchVisible"
+      @cancel="handleAdvancedSearchCancel"
+      @search="handleAdvancedSearchSubmit"
+    />
+
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, onMounted, watch, defineEmits } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
-import { Select, Pagination, Spin, Image, message } from 'ant-design-vue';
+import { Select, Pagination, Spin, Image, message, Button } from 'ant-design-vue';
+import AdvancedSearch from '../pop-up_window/advanced_search.vue';
 
 // --- Props ---
 const props = defineProps({
@@ -68,6 +85,9 @@ const props = defineProps({
     default: ''
   }
 });
+
+// --- Emits ---
+const emit = defineEmits(['clearSearchTerm']);
 
 // --- 状态引用 ---
 const games = ref([]);
@@ -78,6 +98,9 @@ const totalItems = ref(0);
 const loading = ref(true);
 const placeholderImage = ref('');
 const router = useRouter();
+const route = useRoute();
+const advancedSearchVisible = ref(false);
+const currentAdvancedFilters = ref(null);
 
 // --- 配置项 ---
 const pageSizeOptions = ref([
@@ -87,40 +110,89 @@ const pageSizeOptions = ref([
   { value: 100, label: '100' },
 ]);
 
-// --- 数据获取函数 ---
+// --- 新增：更新 URL 查询参数的辅助函数 ---
+const updateRouteQuery = () => {
+  const query = { ...route.query };
+
+  if (currentPage.value !== 1) {
+    query.page = String(currentPage.value);
+  } else {
+    delete query.page;
+  }
+
+  if (pageSize.value !== 50) {
+    query.size = String(pageSize.value);
+  } else {
+    delete query.size;
+  }
+
+  if (currentAdvancedFilters.value) {
+    try {
+      const activeFilters = Object.entries(currentAdvancedFilters.value)
+          .filter(([, value]) => value !== null && value !== undefined && value !== '')
+          .reduce((obj, [key, value]) => {
+              obj[key] = value;
+              return obj;
+          }, {});
+      if (Object.keys(activeFilters).length > 0) {
+          query.filters = JSON.stringify(activeFilters);
+          console.log('Updating URL query filters to:', query.filters);
+      } else {
+          delete query.filters;
+          console.log('Removing URL query filters (all empty).');
+          currentAdvancedFilters.value = null;
+      }
+    } catch (e) {
+      console.error("Failed to stringify filters:", e);
+      delete query.filters;
+    }
+  } else {
+    delete query.filters;
+    console.log('Removing URL query filters.');
+  }
+
+  router.replace({ query }).catch(err => {
+    if (err.name !== 'NavigationDuplicated') {
+      console.error('Router replace error:', err);
+    }
+  });
+};
+
+// --- 数据获取函数 (已修改) ---
 const fetchGames = async () => {
   loading.value = true;
   try {
     let response;
-    const currentSearchTerm = props.searchTerm.trim(); // 获取当前搜索词
+    const currentSearchTerm = props.searchTerm.trim();
 
-    if (currentSearchTerm) {
-      // 如果有搜索词，调用搜索接口
-      console.log(`Fetching games with search term: "${currentSearchTerm}", page: ${currentPage.value}`);
+    if (currentAdvancedFilters.value && Object.keys(currentAdvancedFilters.value).length > 0) {
+      console.log(`Fetching games with advanced filters: ${JSON.stringify(currentAdvancedFilters.value)}, page: ${currentPage.value}, size: ${pageSize.value}`);
+      response = await invoke('advanced_search_games', {
+        filters: currentAdvancedFilters.value,
+        pageNum: currentPage.value,
+        pageSize: pageSize.value,
+      });
+       console.log('Advanced search response:', response);
+    } else if (currentSearchTerm) {
+      console.log(`Fetching games with search term: "${currentSearchTerm}", page: ${currentPage.value}, size: ${pageSize.value}`);
       response = await invoke('get_paginated_games_names', {
         searchTerm: currentSearchTerm,
         pageNum: currentPage.value,
         pageSize: pageSize.value,
       });
+       console.log('Name search response:', response);
     } else {
-      // 如果没有搜索词，调用获取所有游戏的接口
-      console.log(`Fetching all games, page: ${currentPage.value}`);
+      console.log(`Fetching all games, page: ${currentPage.value}, size: ${pageSize.value}`);
       response = await invoke('get_paginated_games', {
         pageNum: currentPage.value,
         pageSize: pageSize.value,
       });
+      console.log('All games response:', response);
     }
 
-    console.log('Backend response:', response);
     games.value = response.games;
     totalPages.value = response.total_pages;
     totalItems.value = response.total_items;
-    // 确保当前页在有效范围内 (如果后端返回的页码与请求不同，或总页数减少)
-     if (currentPage.value > response.total_pages && response.total_pages > 0) {
-        currentPage.value = response.total_pages; // 跳转到最后一页
-    } else if (currentPage.value !== response.current_page) {
-        currentPage.value = response.current_page; // 同步后端返回的当前页
-    }
 
   } catch (error) {
     console.error('获取游戏数据失败:', error);
@@ -128,89 +200,176 @@ const fetchGames = async () => {
     games.value = [];
     totalPages.value = 1;
     totalItems.value = 0;
+
   } finally {
     loading.value = false;
   }
 };
 
-// --- 事件处理 ---
+// --- 事件处理 (已修改) ---
 const handlePageChange = (page) => {
-  // currentPage v-model 会自动更新, watch 会触发 fetchGames
   console.log('页码改变:', page);
+  updateRouteQuery();
+  fetchGames();
 };
 
 const handlePageSizeChange = (value) => {
-  // pageSize v-model 会自动更新
-  currentPage.value = 1; // 回到第一页
-  // fetchGames 将由 currentPage 的 watch 触发 (如果页码从非1变为1)
-  // 或者由 pageSize 的 watch 触发 (如果页码已经是1)
   console.log('每页大小改变:', value);
+  if (currentPage.value !== 1) {
+      currentPage.value = 1;
+  } else {
+      updateRouteQuery();
+      fetchGames();
+  }
 };
 
-// 新增：跳转到预览页面的函数
 const goToPreview = (gameId) => {
   if (gameId) {
-    // 假设你的路由配置中，详情页的路由名称是 'GamePreview'
-    // 并且它期望一个名为 'id' 的参数
     router.push({ name: 'GamePreview', params: { id: gameId } });
   } else {
     console.warn('尝试跳转到一个无效的游戏 ID');
   }
 };
 
-// --- 生命周期钩子 ---
+// --- 高级搜索相关处理 (已修改) ---
+const openAdvancedSearch = () => {
+  advancedSearchVisible.value = true;
+};
+
+const handleAdvancedSearchCancel = () => {
+  advancedSearchVisible.value = false;
+};
+
+const handleAdvancedSearchSubmit = (filters) => {
+  console.log('Advanced search submitted with filters:', filters);
+  const activeFilters = Object.entries(filters)
+      .filter(([, value]) => value !== null && value !== undefined && value !== '')
+      .reduce((obj, [key, value]) => {
+          obj[key] = value;
+          return obj;
+      }, {});
+
+  if (Object.keys(activeFilters).length > 0) {
+      currentAdvancedFilters.value = activeFilters;
+      emit('clearSearchTerm');
+      if (currentPage.value !== 1) {
+          currentPage.value = 1;
+      } else {
+          updateRouteQuery();
+          fetchGames();
+      }
+  } else {
+      clearAdvancedSearch();
+      message.info('未指定有效的高级搜索条件');
+  }
+
+  advancedSearchVisible.value = false;
+};
+
+// 新增：清除高级搜索条件 (已修改)
+const clearAdvancedSearch = () => {
+    if (currentAdvancedFilters.value) {
+        console.log('Clearing advanced search filters.');
+        currentAdvancedFilters.value = null;
+        if (currentPage.value !== 1) {
+            currentPage.value = 1;
+        } else {
+            updateRouteQuery();
+            fetchGames();
+        }
+        message.info('高级搜索条件已清除');
+    }
+};
+
+// --- 生命周期钩子 (已修改) ---
 onMounted(() => {
-  fetchGames(); // 组件挂载后加载初始数据 (可能带搜索词)
+    console.log("HomePage mounted. Initializing state from URL query...");
+    const pageQuery = parseInt(route.query.page, 10);
+    if (!isNaN(pageQuery) && pageQuery > 0) {
+        currentPage.value = pageQuery;
+        console.log("Initialized currentPage from query:", pageQuery);
+    } else {
+        currentPage.value = 1;
+    }
+
+    const sizeQuery = parseInt(route.query.size, 10);
+    if (!isNaN(sizeQuery) && pageSizeOptions.value.some(opt => opt.value === sizeQuery)) {
+        pageSize.value = sizeQuery;
+        console.log("Initialized pageSize from query:", sizeQuery);
+    } else {
+        pageSize.value = 50;
+    }
+
+    if (route.query.filters && typeof route.query.filters === 'string') {
+        try {
+            const parsedFilters = JSON.parse(route.query.filters);
+            if (typeof parsedFilters === 'object' && parsedFilters !== null && Object.keys(parsedFilters).length > 0) {
+                 currentAdvancedFilters.value = parsedFilters;
+                 console.log("Initialized currentAdvancedFilters from query:", parsedFilters);
+                 if (props.searchTerm) {
+                     emit('clearSearchTerm');
+                 }
+            } else {
+                 currentAdvancedFilters.value = null;
+            }
+        } catch (e) {
+            console.error("Failed to parse filters from query:", e);
+            currentAdvancedFilters.value = null;
+            const query = { ...route.query };
+            delete query.filters;
+            router.replace({ query }).catch(err => {
+                 if (err.name !== 'NavigationDuplicated') console.error(err);
+            });
+        }
+    } else {
+        currentAdvancedFilters.value = null;
+    }
+
+    console.log("Initial state restored. Fetching games...");
+    fetchGames();
 });
 
-// --- 监听器 ---
-// 监听页码变化
+// --- 监听器 (已修改) ---
 watch(currentPage, (newPage, oldPage) => {
-  if (newPage !== oldPage) {
+  if (newPage !== oldPage && !loading.value) {
+    console.log(`CurrentPage watcher triggered: ${oldPage} -> ${newPage}. Updating route and fetching.`);
+    updateRouteQuery();
     fetchGames();
   }
 });
 
-// 监听每页大小变化
 watch(pageSize, (newPageSize, oldPageSize) => {
-    if (newPageSize !== oldPageSize) {
-        // currentPage 已经在 handlePageSizeChange 中设置为 1
-        // 如果 currentPage 已经是 1，它的 watch 不会触发，所以需要在这里手动触发
-        if (currentPage.value === 1) {
-            fetchGames();
-        }
-        // 如果 currentPage 不是 1，它会在 handlePageSizeChange 中变为 1，
-        // 然后 currentPage 的 watch 会触发 fetchGames
+    if (newPageSize !== oldPageSize && !loading.value) {
+        console.log(`PageSize watcher triggered: ${oldPageSize} -> ${newPageSize}. Updating route and fetching.`);
     }
 });
 
-// 新增：监听搜索词变化
 watch(() => props.searchTerm, (newSearchTerm, oldSearchTerm) => {
-  if (newSearchTerm !== oldSearchTerm) {
-    console.log('Search term changed:', newSearchTerm);
-    currentPage.value = 1; // 搜索词变化，重置到第一页
-    // 如果 currentPage 已经是 1，它的 watch 不会触发，所以需要在这里手动触发
-    if (currentPage.value === 1) {
-         fetchGames();
+  if (newSearchTerm !== oldSearchTerm && !(oldSearchTerm === undefined && newSearchTerm === '')) {
+    console.log('Search term prop changed:', newSearchTerm);
+    if (currentAdvancedFilters.value) {
+        console.log("Clearing advanced filters due to search term change.");
+        currentAdvancedFilters.value = null;
     }
-    // 如果 currentPage 不是 1，它会变为 1，然后 currentPage 的 watch 会触发 fetchGames
+    if (currentPage.value !== 1) {
+        currentPage.value = 1;
+    } else {
+        updateRouteQuery();
+        fetchGames();
+    }
   }
 });
 
-// --- 辅助函数：获取图片源 ---
+// --- 辅助函数：获取图片源 (无修改) ---
 const getImageSrc = (game) => {
   if (game.full_image_path) {
-    // 如果有本地完整路径，使用 convertFileSrc 转换
     return convertFileSrc(game.full_image_path);
   } else if (game.img_url_preview) {
-    // 否则，尝试预览 URL
     return game.img_url_preview;
   } else if (game.image_url) {
-    // 再尝试原始图片 URL
     return game.image_url;
   } else {
-    // 最后使用占位图
-    return placeholderImage.value;
+    return '/path/to/default/placeholder.png';
   }
 };
 
@@ -226,7 +385,7 @@ const getImageSrc = (game) => {
   margin-bottom: 20px;
   display: flex;
   align-items: center;
-  gap: 15px; /* 给控制元素之间增加一些间距 */
+  gap: 15px;
 }
 
 .page-size-label {
@@ -234,7 +393,6 @@ const getImageSrc = (game) => {
   color: rgba(255, 255, 255, 0.7);
 }
 
-/* Ant Select 样式调整 (如果需要覆盖主题) */
 :deep(.ant-select-selector) {
   background-color: rgba(0, 0, 0, 0.3) !important;
   border-color: rgba(255, 255, 255, 0.3) !important;
@@ -244,70 +402,77 @@ const getImageSrc = (game) => {
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
+:deep(.ant-btn-primary) {
+    background-color: #8A2BE2;
+    border-color: #8A2BE2;
+}
+:deep(.ant-btn-primary:hover), :deep(.ant-btn-primary:focus) {
+    background-color: #9932CC;
+    border-color: #9932CC;
+}
+:deep(.ant-btn-link) {
+    color: #1890ff;
+    padding: 0 5px;
+}
+
 .loading-spinner {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 300px; /* 确保加载时有高度 */
+  min-height: 300px;
 }
 
 .games-grid {
   display: grid;
-  /* 修改：调整 minmax 以适应新宽度 */
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 20px; /* 可以适当调整间距 */
+  gap: 20px;
 }
 
 .game-card-button {
-  /* 修改：调整尺寸和布局 */
   width: 360px;
   height: 270px;
   display: flex;
-  flex-direction: column; /* 改为垂直布局 */
-  justify-content: flex-start; /* 从顶部开始 */
-  align-items: stretch; /* 拉伸子元素宽度 */
-  padding: 0; /* 移除内边距，让子元素控制 */
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
   background-color: rgba(0, 0, 0, 0.3);
-  /* 修改：使用更浅的紫色边框 */
-  border: 1px solid #A040FF; /* Medium Purple */
-  border-radius: 8px; /* 可以调整圆角 */
-  cursor: pointer; /* 修改：将默认光标改为指针，提示可点击 */
-  transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.2s ease; /* 添加 transform 过渡 */
+  border: 1px solid #A040FF;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
   overflow: hidden;
 }
 
 .game-card-button:hover {
-  /* 修改：调整悬停效果 */
-  background-color: rgba(160, 64, 255, 0.4); /* 使用新边框色的半透明 */
-  border-color: #BA55D3; /* Medium Orchid */
-  transform: translateY(-3px); /* 轻微上移效果 */
-  box-shadow: 0 4px 12px rgba(160, 64, 255, 0.3); /* 添加阴影 */
+  background-color: rgba(160, 64, 255, 0.4);
+  border-color: #BA55D3;
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px rgba(160, 64, 255, 0.3);
 }
 
 .game-info {
-  /* 修改：调整信息区域样式 */
   display: flex;
   flex-direction: column;
-  padding: 10px 15px; /* 添加内边距 */
-  flex-grow: 1; /* 占据剩余空间 */
+  padding: 10px 15px;
+  flex-grow: 1;
   overflow: hidden;
-  justify-content: center; /* 垂直居中（如果需要） */
+  justify-content: center;
 }
 
 .game-name {
   font-weight: bold;
-  font-size: 1.1em; /* 稍微增大字号 */
+  font-size: 1.1em;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 4px; /* 与存储名称间距 */
+  margin-bottom: 4px;
 }
 
-/* 新增：存储名称样式 */
 .game-storage-name {
   font-size: 0.85em;
-  color: rgba(255, 255, 255, 0.65); /* 灰色 */
+  color: rgba(255, 255, 255, 0.65);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -320,21 +485,19 @@ const getImageSrc = (game) => {
 }
 
 .game-image {
-  /* 修改：调整图片容器样式 */
   width: 100%;
-  height: 200px; /* 固定图片区域高度 */
+  height: 200px;
   flex-shrink: 0;
-  overflow: hidden; /* 确保图片圆角生效 */
-  border-top-left-radius: 7px; /* 匹配卡片圆角 */
+  overflow: hidden;
+  border-top-left-radius: 7px;
   border-top-right-radius: 7px;
 }
 
 .game-image :deep(.ant-image-img) {
-  display: block; /* 移除可能的底部空隙 */
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover; /* 保持图片比例并填充 */
-  /* 移除这里的圆角，因为容器已经处理了 */
+  object-fit: cover;
 }
 
 .no-data {
@@ -349,7 +512,6 @@ const getImageSrc = (game) => {
   justify-content: center;
 }
 
-/* Ant Pagination 样式调整 */
 :deep(.ant-pagination-item a) {
     color: rgba(255, 255, 255, 0.85);
 }
@@ -358,7 +520,7 @@ const getImageSrc = (game) => {
     border-color: rgba(255, 255, 255, 0.3);
 }
 :deep(.ant-pagination-item-active) {
-    background-color: #8A2BE2 !important; /* 紫色 */
+    background-color: #8A2BE2 !important;
     border-color: #8A2BE2 !important;
 }
 :deep(.ant-pagination-item-active a) {
@@ -377,12 +539,13 @@ const getImageSrc = (game) => {
 }
 :deep(.ant-pagination-jump-prev .ant-pagination-item-link-icon),
 :deep(.ant-pagination-jump-next .ant-pagination-item-link-icon) {
-    color: #8A2BE2; /* 省略号颜色 */
+    color: #8A2BE2;
 }
 
-/* 新增：搜索词显示样式 */
 .search-term-display {
   color: rgba(255, 255, 255, 0.7);
   font-style: italic;
+  display: flex;
+  align-items: center;
 }
 </style>

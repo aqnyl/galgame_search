@@ -60,9 +60,11 @@
     </LayoutHeader>
 
     <LayoutContent class="main-content">
-      <div v-if="currentMenuItem[0] === 'home'">
-         <HomePage :search-term="currentSearchTerm" />
-      </div>
+      <HomePage
+        v-if="currentMenuItem[0] === 'home'"
+        :search-term="currentSearchTerm"
+        @clear-search-term="handleClearSearchTerm"
+      />
       <div v-else-if="currentMenuItem[0] === 'addGame'">
          <AddGamePage />
       </div>
@@ -80,17 +82,25 @@
 </template>
 
 <script setup>
-import { ref, h } from 'vue';
+import { ref, h, onMounted } from 'vue';
 // 引入需要的 Ant Design Vue 组件
 import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button as AButton, message } from 'ant-design-vue'; // 重命名 Button 避免冲突
 // 引入 Ant Design 图标
 import { HomeOutlined, PlusSquareOutlined, SettingOutlined, MinusOutlined, BorderOutlined, CloseOutlined } from '@ant-design/icons-vue'; // 移除 FileTextOutlined
+// 新增：导入 useRoute 和 useRouter
+import { useRoute, useRouter } from 'vue-router';
+// 新增：导入 invoke
+import { invoke } from '@tauri-apps/api/core';
 // 引入设置页面组件
 import SettingsPage from './main_pages/settings.vue';
 // 新增：导入主页内容组件
 import HomePage from './main_pages/home_page.vue';
 // 编辑 2: 导入 AddGamePage 组件
 import AddGamePage from './main_pages/add_game.vue';
+
+// 新增：获取路由实例
+const route = useRoute();
+const router = useRouter();
 
 // 当前选中的菜单项 key
 const currentMenuItem = ref(['home']);
@@ -121,14 +131,57 @@ const menuItems = ref([
   },
 ]);
 
+// --- 新增：挂载时读取 URL 查询参数 ---
+onMounted(() => {
+    console.log("Home.vue mounted. Initializing search state from query...");
+    // 初始化搜索框和传递给子组件的 prop
+    if (route.query.q && typeof route.query.q === 'string') {
+        const initialSearchTerm = route.query.q;
+        console.log("Initialized searchTerm from query:", initialSearchTerm);
+        currentSearchTerm.value = initialSearchTerm;
+        searchText.value = initialSearchTerm;
+        // 如果 URL 中同时存在 q 和 filters，优先使用 filters，需要清空 q
+        // 这个逻辑在 HomePage 的 onMounted 中处理，通过 emit('clearSearchTerm')
+    } else {
+        console.log("No searchTerm found in query.");
+        currentSearchTerm.value = ''; // 确保没有查询参数时为空
+        searchText.value = '';
+    }
+    // 其他查询参数 page, size, filters 由 HomePage 内部处理
+});
+
+// --- 新增：更新 URL 查询参数 q 的辅助函数 ---
+const updateRouteQueryQ = (term) => {
+    const query = { ...route.query };
+    if (term) {
+        query.q = term;
+        console.log("Updating URL query q to:", term);
+    } else {
+        delete query.q;
+        console.log("Removing URL query q.");
+    }
+    // 执行普通搜索时，清除可能存在的高级搜索过滤器参数
+    if (query.filters) {
+        delete query.filters;
+        console.log("Removing URL query filters due to new search term.");
+    }
+    // 使用 replace 更新路由
+    router.replace({ query }).catch(err => {
+        if (err.name !== 'NavigationDuplicated') {
+            console.error('Router replace error:', err);
+        }
+    });
+};
+
 // 处理菜单项选择
 const handleMenuSelect = ({ key }) => {
   console.log('菜单选中:', key);
-  // 如果从其他页面切换回首页，可能需要清除搜索词？(可选)
-  if (key === 'home') {
-     // currentSearchTerm.value = ''; // 取决于你想要的行为
-     // searchText.value = '';
-  }
+  // 切换菜单时，可以考虑清除所有查询参数，返回干净状态
+  // if (key !== 'home') {
+  //     router.replace({ query: {} });
+  //     searchText.value = '';
+  //     currentSearchTerm.value = '';
+  // }
 };
 
 // 处理搜索事件 (点击搜索图标或回车)
@@ -136,6 +189,7 @@ const onSearch = (value) => {
   const term = value.trim();
   console.log('执行搜索:', term);
   currentSearchTerm.value = term; // 更新传递给子组件的搜索词
+  updateRouteQueryQ(term); // 更新 URL 查询参数 q，并移除 filters
   // 确保当前在 home 视图下显示结果
   if (currentMenuItem.value[0] !== 'home') {
       currentMenuItem.value = ['home'];
@@ -144,11 +198,28 @@ const onSearch = (value) => {
 
 // 新增：处理搜索框内容变化 (包括清除)
 const handleSearchInputChange = (e) => {
-    // 当用户通过清除按钮清空输入框时，也触发搜索（显示全部）
-    if (e.target.value === '') {
-        onSearch(''); // 传递空字符串给 onSearch
-    }
+    const term = e.target.value;
     // searchText 会通过 v-model 自动更新
+    if (term === '') {
+        // 只有在用户主动清空时才触发搜索（显示全部）
+        // 输入过程中不触发
+        // if (currentSearchTerm.value !== '') {
+            onSearch(''); // 传递空字符串给 onSearch
+        // }
+    } else {
+        // 实时更新 searchText，但不立即触发搜索
+        // onSearch 会在用户按回车或点击按钮时触发
+    }
+};
+
+// 新增：处理 HomePage 发出的 clearSearchTerm 事件
+const handleClearSearchTerm = () => {
+    console.log("Received clearSearchTerm event from HomePage");
+    if (searchText.value !== '' || currentSearchTerm.value !== '') {
+        searchText.value = '';
+        currentSearchTerm.value = '';
+        updateRouteQueryQ(''); // 更新路由，移除 q 参数 (确保 filters 不会被加回来)
+    }
 };
 
 // 新增：窗口控制按钮的点击处理函数
