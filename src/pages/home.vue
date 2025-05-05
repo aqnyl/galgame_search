@@ -62,8 +62,6 @@
     <LayoutContent class="main-content">
       <HomePage
         v-if="currentMenuItem[0] === 'home'"
-        :search-term="currentSearchTerm"
-        @clear-search-term="handleClearSearchTerm"
       />
       <div v-else-if="currentMenuItem[0] === 'addGame'">
          <AddGamePage />
@@ -106,8 +104,6 @@ const router = useRouter();
 const currentMenuItem = ref(['home']);
 // 搜索框输入内容
 const searchText = ref('');
-// 新增：传递给 HomePage 的当前搜索词
-const currentSearchTerm = ref('');
 
 // 定义菜单项
 const menuItems = ref([
@@ -134,44 +130,18 @@ const menuItems = ref([
 // --- 新增：挂载时读取 URL 查询参数 ---
 onMounted(() => {
     console.log("Home.vue mounted. Initializing search state from query...");
-    // 初始化搜索框和传递给子组件的 prop
+    // 初始化搜索框
     if (route.query.q && typeof route.query.q === 'string') {
         const initialSearchTerm = route.query.q;
-        console.log("Initialized searchTerm from query:", initialSearchTerm);
-        currentSearchTerm.value = initialSearchTerm;
+        console.log("Initialized searchText from query:", initialSearchTerm);
         searchText.value = initialSearchTerm;
-        // 如果 URL 中同时存在 q 和 filters，优先使用 filters，需要清空 q
-        // 这个逻辑在 HomePage 的 onMounted 中处理，通过 emit('clearSearchTerm')
+        // currentSearchTerm 由 HomePage 内部根据路由处理
     } else {
-        console.log("No searchTerm found in query.");
-        currentSearchTerm.value = ''; // 确保没有查询参数时为空
+        console.log("No searchTerm (q) found in query.");
         searchText.value = '';
     }
     // 其他查询参数 page, size, filters 由 HomePage 内部处理
 });
-
-// --- 新增：更新 URL 查询参数 q 的辅助函数 ---
-const updateRouteQueryQ = (term) => {
-    const query = { ...route.query };
-    if (term) {
-        query.q = term;
-        console.log("Updating URL query q to:", term);
-    } else {
-        delete query.q;
-        console.log("Removing URL query q.");
-    }
-    // 执行普通搜索时，清除可能存在的高级搜索过滤器参数
-    if (query.filters) {
-        delete query.filters;
-        console.log("Removing URL query filters due to new search term.");
-    }
-    // 使用 replace 更新路由
-    router.replace({ query }).catch(err => {
-        if (err.name !== 'NavigationDuplicated') {
-            console.error('Router replace error:', err);
-        }
-    });
-};
 
 // 处理菜单项选择
 const handleMenuSelect = ({ key }) => {
@@ -188,12 +158,32 @@ const handleMenuSelect = ({ key }) => {
 const onSearch = (value) => {
   const term = value.trim();
   console.log('执行搜索:', term);
-  currentSearchTerm.value = term; // 更新传递给子组件的搜索词
-  updateRouteQueryQ(term); // 更新 URL 查询参数 q，并移除 filters
-  // 确保当前在 home 视图下显示结果
+  // currentSearchTerm.value = term; // 不再需要更新内部状态传递给子组件
+  // updateRouteQueryQ(term); // 直接更新路由
+
+  const query = { ...route.query };
+  if (term) {
+      query.q = term;
+      console.log("Updating URL query q to:", term);
+  } else {
+      delete query.q;
+      console.log("Removing URL query q.");
+  }
+  // 执行普通搜索时，清除可能存在的高级搜索过滤器参数
+  if (query.filters) {
+      delete query.filters;
+      console.log("Removing URL query filters due to new search term.");
+  }
+  // 如果当前不在首页，则切换到首页
   if (currentMenuItem.value[0] !== 'home') {
       currentMenuItem.value = ['home'];
   }
+  // 使用 replace 更新路由，让 HomePage 监听到变化
+  router.replace({ query }).catch(err => {
+      if (err.name !== 'NavigationDuplicated') {
+          console.error('Router replace error:', err);
+      }
+  });
 };
 
 // 新增：处理搜索框内容变化 (包括清除)
@@ -209,16 +199,7 @@ const handleSearchInputChange = (e) => {
     } else {
         // 实时更新 searchText，但不立即触发搜索
         // onSearch 会在用户按回车或点击按钮时触发
-    }
-};
-
-// 新增：处理 HomePage 发出的 clearSearchTerm 事件
-const handleClearSearchTerm = () => {
-    console.log("Received clearSearchTerm event from HomePage");
-    if (searchText.value !== '' || currentSearchTerm.value !== '') {
-        searchText.value = '';
-        currentSearchTerm.value = '';
-        updateRouteQueryQ(''); // 更新路由，移除 q 参数 (确保 filters 不会被加回来)
+        searchText.value = e.target.value; // 确保 v-model 生效时这里也同步
     }
 };
 

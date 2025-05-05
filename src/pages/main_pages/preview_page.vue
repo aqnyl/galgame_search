@@ -158,8 +158,7 @@
             maxWidth: '40%',
             marginLeft: 'auto',
             display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-end'
+            flexDirection: 'column'
           }">
             <!-- {{ Removed image debugging information block }} -->
             <a-image
@@ -173,8 +172,6 @@
                 overflow: 'hidden'
               }"
               class="game-cover-image"
-              @load="onImageLoad"
-              @error="onImageError"
             />
             <!-- 标签部分可以保持不变，或者如果标签也需要编辑，则移到左侧基本信息卡片中 -->
              <!-- <div v-if="gameDetails.special_tags && !isEditingBasicInfo" class="tags-section">
@@ -295,9 +292,9 @@ import { ref, onMounted, computed, reactive } from 'vue'; // 导入 reactive
 import { useRoute, useRouter } from 'vue-router';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core'; // 导入 convertFileSrc
 import {
-  Spin,
-  Row,
-  Col,
+  Spin as ASpin, // 修改导入方式，方便模板使用 a-spin
+  Row as ARow,     // 修改导入方式
+  Col as ACol,     // 修改导入方式
   Image as AImage,
   Card as ACard,
   Descriptions as ADescriptions,

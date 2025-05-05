@@ -7,8 +7,8 @@
       <!-- 高级搜索按钮 -->
       <Button type="primary" @click="openAdvancedSearch" style="margin-left: 15px;">高级搜索</Button>
       <!-- 显示当前搜索状态 -->
-      <span v-if="props.searchTerm && !currentAdvancedFilters" class="search-term-display">
-        搜索 "{{ props.searchTerm }}" 的结果:
+      <span v-if="route.query.q && !currentAdvancedFilters" class="search-term-display">
+        搜索 "{{ route.query.q }}" 的结果:
       </span>
       <!-- 显示高级搜索状态 -->
       <span v-if="currentAdvancedFilters" class="search-term-display">
@@ -44,9 +44,8 @@
 
     <!-- 无数据提示 -->
     <div v-else class="no-data">
-      <!-- 修改：根据是否有搜索词或高级搜索条件显示不同提示 -->
        <p v-if="currentAdvancedFilters">根据当前高级搜索条件，没有找到游戏。</p>
-       <p v-else-if="props.searchTerm">没有找到与 "{{ props.searchTerm }}" 相关的游戏。</p>
+       <p v-else-if="route.query.q">没有找到与 "{{ route.query.q }}" 相关的游戏。</p>
        <p v-else>没有找到游戏数据。</p>
     </div>
 
@@ -72,22 +71,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, defineEmits } from 'vue';
+import { ref, onMounted, watch, defineEmits, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { Select, Pagination, Spin, Image, message, Button } from 'ant-design-vue';
 import AdvancedSearch from '../pop-up_window/advanced_search.vue';
-
-// --- Props ---
-const props = defineProps({
-  searchTerm: {
-    type: String,
-    default: ''
-  }
-});
-
-// --- Emits ---
-const emit = defineEmits(['clearSearchTerm']);
 
 // --- 状态引用 ---
 const games = ref([]);
@@ -96,7 +84,6 @@ const pageSize = ref(50);
 const totalPages = ref(1);
 const totalItems = ref(0);
 const loading = ref(true);
-const placeholderImage = ref('');
 const router = useRouter();
 const route = useRoute();
 const advancedSearchVisible = ref(false);
@@ -110,20 +97,30 @@ const pageSizeOptions = ref([
   { value: 100, label: '100' },
 ]);
 
-// --- 新增：更新 URL 查询参数的辅助函数 ---
+// --- 新增：计算属性，从路由解析高级搜索过滤器 ---
+const parsedFiltersFromRoute = computed(() => {
+  if (route.query.filters && typeof route.query.filters === 'string') {
+    try {
+      const parsed = JSON.parse(route.query.filters);
+      if (typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length > 0) {
+        return parsed;
+      }
+    } catch (e) {
+      console.error("Failed to parse filters from query:", e);
+    }
+  }
+  return null;
+});
+
+// --- 更新 URL 查询参数的辅助函数 (已修改) ---
 const updateRouteQuery = () => {
-  const query = { ...route.query };
+  const query = {};
 
   if (currentPage.value !== 1) {
     query.page = String(currentPage.value);
-  } else {
-    delete query.page;
   }
-
   if (pageSize.value !== 50) {
     query.size = String(pageSize.value);
-  } else {
-    delete query.size;
   }
 
   if (currentAdvancedFilters.value) {
@@ -134,25 +131,25 @@ const updateRouteQuery = () => {
               obj[key] = value;
               return obj;
           }, {});
+
       if (Object.keys(activeFilters).length > 0) {
           query.filters = JSON.stringify(activeFilters);
-          console.log('Updating URL query filters to:', query.filters);
+          console.log('Updating route with filters:', query.filters);
       } else {
-          delete query.filters;
-          console.log('Removing URL query filters (all empty).');
+          console.log('Current advanced filters are empty, removing from route.');
           currentAdvancedFilters.value = null;
       }
     } catch (e) {
-      console.error("Failed to stringify filters:", e);
-      delete query.filters;
+      console.error("Failed to stringify filters for route:", e);
     }
-  } else {
-    delete query.filters;
-    console.log('Removing URL query filters.');
+  }
+  else if (route.query.q) {
+     query.q = route.query.q;
+     console.log('Updating route with search term q:', query.q);
   }
 
   router.replace({ query }).catch(err => {
-    if (err.name !== 'NavigationDuplicated') {
+    if (err.name !== 'NavigationDuplicated' && !err.message.includes("Avoided redundant navigation")) {
       console.error('Router replace error:', err);
     }
   });
@@ -160,48 +157,58 @@ const updateRouteQuery = () => {
 
 // --- 数据获取函数 (已修改) ---
 const fetchGames = async () => {
+  console.log('[fetchGames] Called. Setting loading = true.');
   loading.value = true;
   try {
     let response;
-    const currentSearchTerm = props.searchTerm.trim();
+    const pageNum = currentPage.value;
+    const size = pageSize.value;
+    const filters = currentAdvancedFilters.value;
+    const searchTerm = typeof route.query.q === 'string' ? route.query.q.trim() : '';
 
-    if (currentAdvancedFilters.value && Object.keys(currentAdvancedFilters.value).length > 0) {
-      console.log(`Fetching games with advanced filters: ${JSON.stringify(currentAdvancedFilters.value)}, page: ${currentPage.value}, size: ${pageSize.value}`);
+    console.log("fetchGames called with state:", { pageNum, size, filters, searchTerm });
+
+    if (filters && Object.keys(filters).length > 0) {
+      console.log(`Fetching games with advanced filters: ${JSON.stringify(filters)}, page: ${pageNum}, size: ${size}`);
       response = await invoke('advanced_search_games', {
-        filters: currentAdvancedFilters.value,
-        pageNum: currentPage.value,
-        pageSize: pageSize.value,
+        filters: filters,
+        pageNum: pageNum,
+        pageSize: size,
       });
-       console.log('Advanced search response:', response);
-    } else if (currentSearchTerm) {
-      console.log(`Fetching games with search term: "${currentSearchTerm}", page: ${currentPage.value}, size: ${pageSize.value}`);
+      console.log('Advanced search response:', response);
+    }
+    else if (searchTerm) {
+      console.log(`Fetching games with search term: "${searchTerm}", page: ${pageNum}, size: ${size}`);
       response = await invoke('get_paginated_games_names', {
-        searchTerm: currentSearchTerm,
-        pageNum: currentPage.value,
-        pageSize: pageSize.value,
+        searchTerm: searchTerm,
+        pageNum: pageNum,
+        pageSize: size,
       });
-       console.log('Name search response:', response);
-    } else {
-      console.log(`Fetching all games, page: ${currentPage.value}, size: ${pageSize.value}`);
+      console.log('Name search response:', response);
+    }
+    else {
+      console.log(`Fetching all games, page: ${pageNum}, size: ${size}`);
       response = await invoke('get_paginated_games', {
-        pageNum: currentPage.value,
-        pageSize: pageSize.value,
+        pageNum: pageNum,
+        pageSize: size,
       });
       console.log('All games response:', response);
     }
 
+    console.log('[fetchGames] Data received, updating refs.');
     games.value = response.games;
     totalPages.value = response.total_pages;
     totalItems.value = response.total_items;
 
   } catch (error) {
+    console.error('[fetchGames] Error fetching data:', error);
     console.error('获取游戏数据失败:', error);
     message.error(`加载游戏数据失败: ${error}`);
     games.value = [];
     totalPages.value = 1;
     totalItems.value = 0;
-
   } finally {
+    console.log('[fetchGames] Finally block. Setting loading = false.');
     loading.value = false;
   }
 };
@@ -209,23 +216,23 @@ const fetchGames = async () => {
 // --- 事件处理 (已修改) ---
 const handlePageChange = (page) => {
   console.log('页码改变:', page);
-  updateRouteQuery();
-  fetchGames();
+  currentPage.value = page;
 };
 
 const handlePageSizeChange = (value) => {
   console.log('每页大小改变:', value);
+  pageSize.value = value;
   if (currentPage.value !== 1) {
-      currentPage.value = 1;
+    currentPage.value = 1;
   } else {
-      updateRouteQuery();
-      fetchGames();
+    updateRouteQuery();
+    fetchGames();
   }
 };
 
 const goToPreview = (gameId) => {
   if (gameId) {
-    router.push({ name: 'GamePreview', params: { id: gameId } });
+    router.push({ name: 'GamePreview', params: { id: gameId }, query: route.query });
   } else {
     console.warn('尝试跳转到一个无效的游戏 ID');
   }
@@ -249,9 +256,10 @@ const handleAdvancedSearchSubmit = (filters) => {
           return obj;
       }, {});
 
+  advancedSearchVisible.value = false;
+
   if (Object.keys(activeFilters).length > 0) {
       currentAdvancedFilters.value = activeFilters;
-      emit('clearSearchTerm');
       if (currentPage.value !== 1) {
           currentPage.value = 1;
       } else {
@@ -260,36 +268,35 @@ const handleAdvancedSearchSubmit = (filters) => {
       }
   } else {
       clearAdvancedSearch();
-      message.info('未指定有效的高级搜索条件');
+      message.info('未指定有效的高级搜索条件，显示所有游戏');
   }
-
-  advancedSearchVisible.value = false;
 };
 
-// 新增：清除高级搜索条件 (已修改)
 const clearAdvancedSearch = () => {
     if (currentAdvancedFilters.value) {
         console.log('Clearing advanced search filters.');
         currentAdvancedFilters.value = null;
+        message.info('高级搜索条件已清除');
         if (currentPage.value !== 1) {
             currentPage.value = 1;
         } else {
             updateRouteQuery();
             fetchGames();
         }
-        message.info('高级搜索条件已清除');
     }
 };
 
 // --- 生命周期钩子 (已修改) ---
 onMounted(() => {
-    console.log("HomePage mounted. Initializing state from URL query...");
+    console.log("HomePage mounted. Initializing state from URL query:", route.query);
+
+    // 1. 初始化 Page 和 Size (确保优先于 filter/q 检查，因为它们可能依赖默认值)
     const pageQuery = parseInt(route.query.page, 10);
     if (!isNaN(pageQuery) && pageQuery > 0) {
         currentPage.value = pageQuery;
         console.log("Initialized currentPage from query:", pageQuery);
     } else {
-        currentPage.value = 1;
+        currentPage.value = 1; // 明确设置默认值
     }
 
     const sizeQuery = parseInt(route.query.size, 10);
@@ -297,68 +304,100 @@ onMounted(() => {
         pageSize.value = sizeQuery;
         console.log("Initialized pageSize from query:", sizeQuery);
     } else {
-        pageSize.value = 50;
+        pageSize.value = 50; // 明确设置默认值
     }
 
-    if (route.query.filters && typeof route.query.filters === 'string') {
-        try {
-            const parsedFilters = JSON.parse(route.query.filters);
-            if (typeof parsedFilters === 'object' && parsedFilters !== null && Object.keys(parsedFilters).length > 0) {
-                 currentAdvancedFilters.value = parsedFilters;
-                 console.log("Initialized currentAdvancedFilters from query:", parsedFilters);
-                 if (props.searchTerm) {
-                     emit('clearSearchTerm');
-                 }
-            } else {
-                 currentAdvancedFilters.value = null;
-            }
-        } catch (e) {
-            console.error("Failed to parse filters from query:", e);
-            currentAdvancedFilters.value = null;
-            const query = { ...route.query };
-            delete query.filters;
-            router.replace({ query }).catch(err => {
-                 if (err.name !== 'NavigationDuplicated') console.error(err);
-            });
+    // 2. 初始化高级搜索过滤器 或 普通搜索词
+    const initialFilters = parsedFiltersFromRoute.value;
+    if (initialFilters) {
+        console.log("Initialized currentAdvancedFilters from query:", initialFilters);
+        currentAdvancedFilters.value = initialFilters;
+        if (route.query.q) {
+            console.warn("Both 'filters' and 'q' found in query. 'filters' will take precedence.");
         }
     } else {
+        // 没有 filters，确保内部状态也为 null
         currentAdvancedFilters.value = null;
+        // 检查是否有普通搜索词 q
+        if (route.query.q) {
+            console.log("Initialized with search term q from query:", route.query.q);
+        }
     }
 
-    console.log("Initial state restored. Fetching games...");
+    // 3. 直接调用 fetchGames 来加载初始数据
+    console.log("Initial state restored. Triggering fetchGames from onMounted.");
     fetchGames();
 });
 
 // --- 监听器 (已修改) ---
-watch(currentPage, (newPage, oldPage) => {
-  if (newPage !== oldPage && !loading.value) {
-    console.log(`CurrentPage watcher triggered: ${oldPage} -> ${newPage}. Updating route and fetching.`);
-    updateRouteQuery();
-    fetchGames();
-  }
-});
+watch(() => route.query, async (newQuery, oldQuery) => {
+    console.log(`[Watcher route.query] Start. loading=${loading.value}. Query changed:`, oldQuery, '->', newQuery);
+    let stateChanged = false;
+    let shouldFetch = false;
 
-watch(pageSize, (newPageSize, oldPageSize) => {
-    if (newPageSize !== oldPageSize && !loading.value) {
-        console.log(`PageSize watcher triggered: ${oldPageSize} -> ${newPageSize}. Updating route and fetching.`);
+    const newPage = parseInt(newQuery.page, 10) || 1;
+    if (newPage !== currentPage.value) {
+        console.log(`[Watcher route.query] Page changed ${currentPage.value} -> ${newPage}`);
+        currentPage.value = newPage;
+        stateChanged = true;
+        shouldFetch = true;
     }
-});
 
-watch(() => props.searchTerm, (newSearchTerm, oldSearchTerm) => {
-  if (newSearchTerm !== oldSearchTerm && !(oldSearchTerm === undefined && newSearchTerm === '')) {
-    console.log('Search term prop changed:', newSearchTerm);
-    if (currentAdvancedFilters.value) {
-        console.log("Clearing advanced filters due to search term change.");
-        currentAdvancedFilters.value = null;
+    const newSize = parseInt(newQuery.size, 10) || 50;
+    const isValidSize = pageSizeOptions.value.some(opt => opt.value === newSize);
+    if (isValidSize && newSize !== pageSize.value) {
+        console.log(`[Watcher route.query] Size changed ${pageSize.value} -> ${newSize}`);
+        pageSize.value = newSize;
+        stateChanged = true;
+        if (currentPage.value !== 1) {
+            console.log("[Watcher route.query] Size changed, resetting page to 1");
+            currentPage.value = 1;
+            shouldFetch = false;
+        } else {
+            shouldFetch = true;
+        }
     }
-    if (currentPage.value !== 1) {
-        currentPage.value = 1;
+
+    const newFilters = parsedFiltersFromRoute.value;
+    const oldFiltersString = oldQuery.filters && typeof oldQuery.filters === 'string' ? oldQuery.filters : null;
+    const newFiltersString = newQuery.filters && typeof newQuery.filters === 'string' ? newQuery.filters : null;
+
+    if (newFiltersString !== oldFiltersString) {
+        console.log(`[Watcher route.query] Filters changed ${JSON.stringify(currentAdvancedFilters.value)} -> ${JSON.stringify(newFilters)}`);
+        currentAdvancedFilters.value = newFilters;
+        stateChanged = true;
+        if (!shouldFetch && currentPage.value !== 1) {
+            console.log("[Watcher route.query] Filters changed, resetting page to 1");
+            currentPage.value = 1;
+        } else {
+            shouldFetch = true;
+        }
+    }
+
+    const newSearchTerm = typeof newQuery.q === 'string' ? newQuery.q.trim() : null;
+    const oldSearchTerm = typeof oldQuery.q === 'string' ? oldQuery.q.trim() : null;
+    if (!currentAdvancedFilters.value && newSearchTerm !== oldSearchTerm) {
+        console.log(`[Watcher route.query] Search term q changed ${oldSearchTerm} -> ${newSearchTerm}`);
+        if (!shouldFetch && currentPage.value !== 1) {
+            console.log("[Watcher route.query] Search term q changed, resetting page to 1");
+            currentPage.value = 1;
+        } else {
+            shouldFetch = true;
+        }
+        stateChanged = true;
+    }
+
+    console.log(`[Watcher route.query] Before fetch check: shouldFetch=${shouldFetch}, loading=${loading.value}, stateChanged=${stateChanged}`);
+    if (shouldFetch && !loading.value) {
+        console.log("[Watcher route.query] Conditions met. Triggering fetchGames().");
+        await fetchGames();
+    } else if (stateChanged) {
+        console.log(`[Watcher route.query] State changed, but fetch conditions not met (shouldFetch=${shouldFetch}, loading=${loading.value}). Fetch possibly triggered elsewhere or skipped.`);
     } else {
-        updateRouteQuery();
-        fetchGames();
+        console.log("[Watcher route.query] No relevant state change detected or fetch condition not met.");
     }
-  }
-});
+    console.log(`[Watcher route.query] End. loading=${loading.value}`);
+}, { deep: true });
 
 // --- 辅助函数：获取图片源 (无修改) ---
 const getImageSrc = (game) => {
