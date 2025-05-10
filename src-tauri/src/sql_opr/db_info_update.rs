@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Result as SqlResult, params, OptionalExtension, Error as RusqliteError};
+use rusqlite::{Connection, params, OptionalExtension};
 use tauri::AppHandle;
 use crate::file_opr::parse::{get_toml_info, TomlInfo}; // 引入获取配置的方法和结构体
 use std::path::Path;
