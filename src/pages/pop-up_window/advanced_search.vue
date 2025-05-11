@@ -32,25 +32,56 @@
       </Row>
 
       <Row :gutter="16">
+        <Col :span="24">
+          <FormItem label="开发商名称" name="develop_name">
+            <Input v-model:value="formState.develop_name" placeholder="输入开发商名称 (模糊匹配)" />
+          </FormItem>
+        </Col>
+      </Row>
+
+      <Row :gutter="16">
+        <Col :span="24">
+          <FormItem label="游戏标签 (可多选, 或从下拉选择)" name="tags">
+            <Select
+              v-model:value="formState.tags"
+              mode="tags"
+              style="width: 100%"
+              placeholder="输入或选择标签"
+              :token-separators="[',', ' ']"
+              :options="tagOptionsList"
+              :loading="loadingTags"
+              allow-clear
+            >
+              {/*
+                如果 tagOptionsList 中的每个对象不直接是 {value, label} 结构，
+                或者需要更复杂的选项渲染，可以不使用 :options，而是这样写：
+                <SelectOption v-for="option in tagOptionsList" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </SelectOption>
+                在这种情况下，确保 tagOptionsList 是一个包含 { value: string, label: string } 对象的数组。
+                当前我们的 fetchTagOptions 函数返回的就是这种结构。
+              */}
+            </Select>
+          </FormItem>
+        </Col>
+      </Row>
+
+      <Row :gutter="16">
         <Col :span="12">
           <FormItem label="123 盘状态" name="status_123">
-            <Select v-model:value="formState.status_123" placeholder="选择 123 盘上传状态" allow-clear>
-              <SelectOption :value="0">未上传</SelectOption>
-              <SelectOption :value="1">上传中</SelectOption>
-              <SelectOption :value="2">已上传</SelectOption>
-              <SelectOption :value="3">失败</SelectOption>
-              <SelectOption :value="4">未知</SelectOption>
+            <Select v-model:value="formState.status_123" placeholder="选择 123 盘状态" allow-clear>
+              <SelectOption :value="0">未备份</SelectOption>
+              <SelectOption :value="1">已备份</SelectOption>
+              <SelectOption :value="2">链接失效</SelectOption>
             </Select>
           </FormItem>
         </Col>
         <Col :span="12">
           <FormItem label="百度网盘状态" name="status_baidu">
-            <Select v-model:value="formState.status_baidu" placeholder="选择百度网盘上传状态" allow-clear>
-              <SelectOption :value="0">未上传</SelectOption>
-              <SelectOption :value="1">上传中</SelectOption>
-              <SelectOption :value="2">已上传</SelectOption>
-              <SelectOption :value="3">失败</SelectOption>
-              <SelectOption :value="4">未知</SelectOption>
+            <Select v-model:value="formState.status_baidu" placeholder="选择百度网盘状态" allow-clear>
+              <SelectOption :value="0">未备份</SelectOption>
+              <SelectOption :value="1">已备份</SelectOption>
+              <SelectOption :value="2">链接失效</SelectOption>
             </Select>
           </FormItem>
         </Col>
@@ -59,30 +90,29 @@
       <Row :gutter="16">
         <Col :span="12">
           <FormItem label="最小游戏大小 (MB)" name="size_min_mb">
-             <InputNumber v-model:value="formState.size_min_mb" style="width: 100%" placeholder="输入最小大小 (MB)" :min="0" />
+            <InputNumber v-model:value="formState.size_min_mb" style="width: 100%" placeholder="输入最小大小 (MB)" :min="0" />
           </FormItem>
         </Col>
         <Col :span="12">
           <FormItem label="最大游戏大小 (MB)" name="size_max_mb">
-             <InputNumber v-model:value="formState.size_max_mb" style="width: 100%" placeholder="输入最大大小 (MB)" :min="0" />
+            <InputNumber v-model:value="formState.size_max_mb" style="width: 100%" placeholder="输入最大大小 (MB)" :min="0" />
           </FormItem>
         </Col>
       </Row>
 
-       <Row :gutter="16">
+      <Row :gutter="16">
         <Col :span="12">
           <FormItem label="备份更新时间 (开始)" name="update_time_start">
-             <DatePicker v-model:value="formState.update_time_start" style="width: 100%" placeholder="选择开始日期" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
+            <DatePicker v-model:value="formState.update_time_start" style="width: 100%" placeholder="选择开始日期" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
           </FormItem>
         </Col>
         <Col :span="12">
           <FormItem label="备份更新时间 (结束)" name="update_time_end">
-             <DatePicker v-model:value="formState.update_time_end" style="width: 100%" placeholder="选择结束日期" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
+            <DatePicker v-model:value="formState.update_time_end" style="width: 100%" placeholder="选择结束日期" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
           </FormItem>
         </Col>
       </Row>
 
-      <!-- 操作按钮 -->
       <FormItem :wrapper-col="{ span: 24 }" style="text-align: right; margin-top: 24px; margin-bottom: 0;">
         <Button @click="resetForm" style="margin-right: 10px;">重置</Button>
         <Button type="primary" html-type="submit">搜索</Button>
@@ -92,7 +122,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch } from 'vue';
+import { ref, reactive, watch, onMounted } from 'vue';
+import { invoke } from '@tauri-apps/api/core';
 import {
   Modal,
   Form,
@@ -125,6 +156,8 @@ const formRef = ref();
 const initialFormState = {
   keyword: '',
   search_field: 'both',
+  develop_name: '',
+  tags: [],
   status_123: undefined,
   status_baidu: undefined,
   size_min_mb: null,
@@ -134,88 +167,107 @@ const initialFormState = {
 };
 const formState = reactive({ ...initialFormState });
 
+// --- 新增：标签选项和加载状态 ---
+const tagOptionsList = ref([]);
+const loadingTags = ref(false);
+let tagsFetched = false;
+
+// --- 新增：获取标签选项的函数 ---
+const fetchTagOptions = async () => {
+  if (loadingTags.value) return;
+  loadingTags.value = true;
+  try {
+    const names = await invoke('get_all_tag_names');
+    tagOptionsList.value = names.map(name => ({ value: name, label: name }));
+  } catch (error) {
+    console.error('获取标签选项失败:', error);
+    message.error(`获取标签列表失败: ${error.message || error}`);
+    tagOptionsList.value = [];
+  } finally {
+    loadingTags.value = false;
+  }
+};
+
 // --- 事件处理 ---
 const handleCancel = () => {
   emit('cancel');
-  // 可选：关闭时重置表单
-  // resetForm();
 };
 
 const handleSearch = () => {
-  // 验证表单 (如果需要)
   formRef.value
     .validate()
     .then(() => {
-      // 准备过滤条件
       const filters = {};
-      // 处理关键字和搜索范围
       if (formState.keyword?.trim()) {
         filters.keyword = formState.keyword.trim();
         filters.search_field = formState.search_field;
       }
-      // 处理状态
+      if (formState.develop_name?.trim()) {
+        filters.develop_name = formState.develop_name.trim();
+      }
+      if (formState.tags && formState.tags.length > 0) {
+        filters.tags = formState.tags.map(tag => String(tag).trim()).filter(tag => tag !== '');
+        if (filters.tags.length === 0) {
+          delete filters.tags;
+        }
+      }
       if (formState.status_123 !== undefined && formState.status_123 !== null) {
         filters.status_123 = formState.status_123;
       }
       if (formState.status_baidu !== undefined && formState.status_baidu !== null) {
         filters.status_baidu = formState.status_baidu;
       }
-      // 处理大小 (MB to Bytes)
       if (formState.size_min_mb !== null) {
         filters.size_min_bytes = formState.size_min_mb * 1024 * 1024;
       }
       if (formState.size_max_mb !== null) {
-         if (formState.size_min_mb !== null && formState.size_max_mb < formState.size_min_mb) {
-            message.warn('最大大小不能小于最小大小');
-            return;
-         }
+        if (formState.size_min_mb !== null && formState.size_max_mb < formState.size_min_mb) {
+          message.warn('最大大小不能小于最小大小');
+          return;
+        }
         filters.size_max_bytes = formState.size_max_mb * 1024 * 1024;
       }
-      // 处理日期
       if (formState.update_time_start) {
         filters.update_time_start = formState.update_time_start;
       }
-       if (formState.update_time_end) {
-          // 结束日期需要包含当天，所以设置为 23:59:59
-          const endDateTime = dayjs(formState.update_time_end, 'YYYY-MM-DD HH:mm:ss');
-          // 如果用户只选了日期，则自动设为当天的结束
-          if (endDateTime.hour() === 0 && endDateTime.minute() === 0 && endDateTime.second() === 0) {
-              filters.update_time_end = endDateTime.endOf('day').format('YYYY-MM-DD HH:mm:ss');
-          } else {
-              filters.update_time_end = formState.update_time_end;
-          }
-
-         if (formState.update_time_start && dayjs(filters.update_time_end).isBefore(dayjs(filters.update_time_start))) {
-             message.warn('结束时间不能早于开始时间');
-             return;
-         }
-       }
+      if (formState.update_time_end) {
+        const endDateTime = dayjs(formState.update_time_end, 'YYYY-MM-DD HH:mm:ss');
+        if (endDateTime.hour() === 0 && endDateTime.minute() === 0 && endDateTime.second() === 0) {
+          filters.update_time_end = endDateTime.endOf('day').format('YYYY-MM-DD HH:mm:ss');
+        } else {
+          filters.update_time_end = formState.update_time_end;
+        }
+        if (formState.update_time_start && dayjs(filters.update_time_end).isBefore(dayjs(filters.update_time_start))) {
+          message.warn('结束时间不能早于开始时间');
+          return;
+        }
+      }
 
       console.log('Prepared filters for backend:', filters);
       emit('search', filters);
     })
     .catch(info => {
       console.log('表单验证失败:', info);
-       message.warning('请检查表单输入');
+      message.warning('请检查表单输入');
     });
 };
 
 const resetForm = () => {
   formRef.value.resetFields();
-  Object.assign(formState, initialFormState); // 确保完全重置
+  Object.assign(formState, initialFormState);
   message.info('搜索条件已重置');
 };
 
 // --- 监听器 ---
-// 监听 visible 变化，当弹窗再次打开时，可以考虑是否重置表单
 watch(() => props.visible, (newVal) => {
+  if (newVal && !tagsFetched) {
+    fetchTagOptions();
+    tagsFetched = true;
+  }
   if (newVal) {
-    // 每次打开弹窗时重置表单 (可选行为)
-    // resetForm();
     console.log('Advanced search modal opened.');
   }
 });
-
 </script>
 
 <style>

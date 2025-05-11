@@ -29,6 +29,19 @@
 
       <Row :gutter="16">
         <Col :span="12">
+          <FormItem label="开发商名称" name="develop_name">
+            <Input v-model:value="formState.develop_name" placeholder="请输入开发商名称 (例如 Key, AUGUST)" />
+          </FormItem>
+        </Col>
+        <Col :span="12">
+          <FormItem label="游戏标签" name="game_tags_string">
+            <Input v-model:value="formState.game_tags_string" placeholder="请输入游戏标签 (用逗号“,”分隔)" />
+          </FormItem>
+        </Col>
+      </Row>
+
+      <Row :gutter="16">
+        <Col :span="12">
           <FormItem label="大小 (Bytes)" name="大小">
             <InputNumber v-model:value="formState.大小" style="width: 100%" placeholder="请输入游戏解压后的大小 (字节)" :min="0" />
           </FormItem>
@@ -90,19 +103,14 @@
             <Input v-model:value="formState.image_name" placeholder="请输入图片文件名 (例如 cover.webp)" />
           </FormItem>
         </Col>
-        <Col :span="12">
-          <FormItem label="特殊标签" name="特殊标签">
-            <Input v-model:value="formState.特殊标签" placeholder="请输入特殊标签 (用逗号分隔)" />
+         <Col :span="12">
+          <FormItem label="图片链接" name="image_url">
+            <Input v-model:value="formState.image_url" placeholder="请输入完整图片链接" />
           </FormItem>
         </Col>
       </Row>
 
       <Row :gutter="16">
-        <Col :span="12">
-          <FormItem label="图片链接" name="image_url">
-            <Input v-model:value="formState.image_url" placeholder="请输入完整图片链接" />
-          </FormItem>
-        </Col>
         <Col :span="12">
           <FormItem label="预览图片链接" name="img_url_preview">
             <Input v-model:value="formState.img_url_preview" placeholder="请输入预览图链接 (可选)" />
@@ -110,21 +118,12 @@
         </Col>
       </Row>
 
-      <Row :gutter="16">
-          <Col :span="12">
-            <FormItem label="开发商ID" name="develop_id">
-              <InputNumber v-model:value="formState.develop_id" style="width: 100%" placeholder="输入开发商ID (可选, 数字)" :min="1" />
-            </FormItem>
-          </Col>
-           </Row>
-
       <FormItem label="补充说明" name="补充说明">
         <Textarea v-model:value="formState.补充说明" style="height: 120px;" placeholder="请输入补充说明信息" />
       </FormItem>
 
       <Divider orientation="left">上传情况 (可选)</Divider>
-
-      <Row :gutter="24">
+        <Row :gutter="24">
         <Col :span="12">
           <Card size="small" title="123 盘" class="inner-card">
             <FormItem label="状态" name="status_123"> <Select v-model:value="formState.status_123" placeholder="选择上传状态">
@@ -183,9 +182,9 @@
         </Col>
       </Row>
 
-      <Divider orientation="left">快速填写 (支持拖拽)</Divider>
 
-      <Row :gutter="16" align="top" class="quick-fill-row">
+      <Divider orientation="left">快速填写 (支持拖拽)</Divider>
+        <Row :gutter="16" align="top" class="quick-fill-row">
         <Col :span="8">
           <div
             ref="gameDropZoneRef"
@@ -296,24 +295,26 @@ const formState = reactive({
   游戏名称: '',
   存储名称: '',
   大小: null,
-  生肉: null, // Changed from undefined to null for clearer optionality
-  压缩格式: null, // Changed from undefined to null
+  生肉: null,
+  压缩格式: null,
   压缩大小: null,
   上传时间: null,
   密码: '',
   补充说明: '',
-  特殊标签: '',
+  // special_tags: '', // 移除，改为 game_tags_string
+  game_tags_string: '', // 用于输入逗号分隔的标签
   image_name: '',
   image_url: '',
   img_url_preview: '',
-  develop_id: null, // Added develop_id
+  // develop_id: null, // 移除，改为 develop_name
+  develop_name: '', // 新增开发商名称
 
-  // update_info 字段 (using direct keys for easier access in template)
-  status_123: null, // Changed from undefined
+  // update_info 字段
+  status_123: null,
   update_time_123: null,
   backup_type_123: '',
   explain_123: '',
-  baidu_status: null, // Changed from undefined
+  baidu_status: null,
   baidu_update_time: null,
   baidu_backup_type: '',
   baidu_explain: '',
@@ -328,32 +329,33 @@ const rules = {
   游戏名称: [{ required: true, message: '请输入游戏名称', trigger: 'blur' }],
   存储名称: [{ required: true, message: '请输入存储名称', trigger: 'blur' }],
   密码: [{ required: true, message: '请输入密码', trigger: 'blur' }],
-  // image_url: [{ type: 'url', message: '请输入有效的图片链接', trigger: ['blur', 'change'] }],
-  // img_url_preview: [{ type: 'url', message: '请输入有效的预览图片链接', trigger: ['blur', 'change'] }],
+  // develop_name: [{ required: false, message: '请输入开发商名称', trigger: 'blur' }], // 可选
 };
 
 const handleSubmit = async (values) => {
   console.log('表单验证通过，准备提交:', values);
 
+  // 将逗号分隔的标签字符串转换为数组
+  const tagsArray = values.game_tags_string
+    ? values.game_tags_string.split(',').map(tag => tag.trim()).filter(tag => tag !== '')
+    : [];
+
   const gameDataPayload = {
     "游戏名称": values.游戏名称,
     "存储名称": values.存储名称,
-    "大小": values.大小, // Option<i64> - null is fine
-    "生肉": values.生肉,   // Option<i64> - null is fine, or 0/1
-    "压缩格式": values.压缩格式, // Option<String>
-    "压缩大小": values.压缩大小, // Option<i64>
-    "上传时间": values.上传时间, // Option<String>
-    "密码": values.密码,       // String
-    "补充说明": values.补充说明, // Option<String>
-    "特殊标签": values.特殊标签, // Option<String>
-    image_name: values.image_name || null, // Ensure null if empty for Option<String>
+    "大小": values.大小,
+    "生肉": values.生肉,
+    "压缩格式": values.压缩格式,
+    "压缩大小": values.压缩大小,
+    "上传时间": values.上传时间,
+    "密码": values.密码,
+    "补充说明": values.补充说明,
+    image_name: values.image_name || null,
     image_url: values.image_url || null,
     img_url_preview: values.img_url_preview || null,
-    develop_id: values.develop_id // Option<i64>
+    developName: values.develop_name.trim() || null, // 后端期望的是 developName
+    tags: tagsArray.length > 0 ? tagsArray : null,      // 后端期望的是 tags (Vec<String>)
   };
-
-  // Filter out null values for optional fields if backend prefers absence over null
-  // For now, sending null for Option fields is generally fine with Serde.
 
   try {
     console.log('调用 insert_galgame_info, payload:', gameDataPayload);
@@ -362,17 +364,18 @@ const handleSubmit = async (values) => {
     message.success(`游戏 "${values.游戏名称}" 添加成功 (ID: ${newGameId})!`);
 
     const updateDataPayload = {
-      "123_status": values.status_123, // Renamed from formState['123_status']
+      "123_status": values.status_123,
       "123_update_time": values.update_time_123,
       "123_backup_type": values.backup_type_123?.trim() || null,
       "123_explain": values.explain_123?.trim() || null,
       baidu_status: values.baidu_status,
       baidu_update_time: values.baidu_update_time,
       baidu_backup_type: values.baidu_backup_type?.trim() || null,
-      baidu_explain: values.baidu_explain?.trim() || null,
+      baidu_explain: values.explain_baidu?.trim() || null,
     };
 
-    const hasUpdateData = Object.values(updateDataPayload).some(val => val !== undefined && val !== null && val !== '');
+    const hasUpdateData = Object.values(updateDataPayload).some(val => val !== null && val !== '');
+
 
     if (hasUpdateData && newGameId) {
       console.log('调用 update_galgame_update_info, ID:', newGameId, 'payload:', updateDataPayload);
@@ -400,43 +403,39 @@ const handleFinishFailed = errors => {
 
 const resetForm = () => {
   formRef.value.resetFields();
-  // Reset non-form-item fields manually
+  formState.游戏名称 = '';
+  formState.存储名称 = '';
+  formState.大小 = null;
+  formState.生肉 = null;
+  formState.压缩格式 = null;
+  formState.压缩大小 = null;
+  formState.上传时间 = null;
+  formState.密码 = '';
+  formState.补充说明 = '';
+  formState.game_tags_string = ''; // 重置游戏标签输入
+  formState.image_name = '';
+  formState.image_url = '';
+  formState.img_url_preview = '';
+  formState.develop_name = ''; // 重置开发商名称
+  formState.status_123 = null;
+  formState.update_time_123 = null;
+  formState.backup_type_123 = '';
+  formState.explain_123 = '';
+  formState.baidu_status = null;
+  formState.baidu_update_time = null;
+  formState.baidu_backup_type = '';
+  formState.explain_baidu = '';
   formState.quick_fill_game_path = '';
   formState.quick_fill_archive_path = '';
   formState.quick_fill_image_path = '';
-  // Ensure all fields in formState are reset if not covered by resetFields
-  // e.g. those not directly bound with 'name' in FormItem but are in formState
-    formState.游戏名称 = '';
-    formState.存储名称 = '';
-    formState.大小 = null;
-    formState.生肉 = null;
-    formState.压缩格式 = null;
-    formState.压缩大小 = null;
-    formState.上传时间 = null;
-    formState.密码 = '';
-    formState.补充说明 = '';
-    formState.特殊标签 = '';
-    formState.image_name = '';
-    formState.image_url = '';
-    formState.img_url_preview = '';
-    formState.develop_id = null;
-    formState.status_123 = null;
-    formState.update_time_123 = null;
-    formState.backup_type_123 = '';
-    formState.explain_123 = '';
-    formState.baidu_status = null;
-    formState.baidu_update_time = null;
-    formState.baidu_backup_type = '';
-    formState.baidu_explain = '';
-
   message.info('表单已重置');
 };
 
 const setToday = (fieldName) => {
   formState[fieldName] = dayjs().format('YYYY-MM-DD HH:mm:ss');
-  message.success(`${fieldName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())} 已设置为今天日期`);
 };
 
+// 文件拖拽相关逻辑保持不变
 const handleTauriDragEnter = () => {
   if (!isWindowDraggingOver.value) isWindowDraggingOver.value = true;
 };
@@ -447,9 +446,8 @@ const handleDomDrop = (event, zoneName) => {
   event.preventDefault();
   console.log(`DOM Drop detected on zone: ${zoneName}.`);
 };
-
 const handleFileDropEvent = async (event) => {
-  isWindowDraggingOver.value = false; // Reset global drag state on any drop
+  isWindowDraggingOver.value = false; 
   const dropPosition = event.payload.position;
   let determinedZone = null;
 
@@ -515,6 +513,7 @@ onUnmounted(() => {
   if (unlistenCancel) unlistenCancel();
 });
 
+
 const handleParseGamePath = async () => {
   const pathStr = formState.quick_fill_game_path;
   if (!pathStr) { message.warn('请输入或拖拽游戏路径 (目录)'); return; }
@@ -522,7 +521,7 @@ const handleParseGamePath = async () => {
     const result = await invoke('file_parse_galgame', { pathStr });
     formState.游戏名称 = result.game_name;
     formState.大小 = result.size;
-    formState.上传时间 = result.upload_time; // Ensure this is in YYYY-MM-DD HH:mm:ss
+    formState.上传时间 = result.upload_time; 
     formState.密码 = result.password;
     message.success('游戏信息已填入');
   } catch (error) {

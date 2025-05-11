@@ -43,48 +43,54 @@
                     <a-input v-model:value="editableBasicInfo.storage_name" size="small" />
                   </a-descriptions-item>
                   <a-descriptions-item label="ID">{{ gameDetails.id }}</a-descriptions-item>
-                  <a-descriptions-item label="开发商ID">
-                     <a-input-number v-model:value="editableBasicInfo.develop_id" size="small" style="width: 100%" placeholder="输入开发商ID (可选)" :min="1" />
+                  <a-descriptions-item label="开发商名称">
+                    <a-input v-model:value="editableBasicInfo.developName" size="small" placeholder="输入开发商名称"/>
                   </a-descriptions-item>
                   <a-descriptions-item label="大小(Bytes)">
                     <a-input-number v-model:value="editableBasicInfo.size" size="small" style="width: 100%" :min="0" />
                   </a-descriptions-item>
                   <a-descriptions-item label="压缩格式">
-                    <a-select v-model:value="editableBasicInfo.compression_format" size="small" style="width: 100%" placeholder="选择格式或留空">
+                    <a-select v-model:value="editableBasicInfo.compression_format" size="small" style="width: 100%" placeholder="选择格式或留空" allow-clear>
                       <a-select-option value="zip">zip</a-select-option>
                       <a-select-option value="rar">rar</a-select-option>
                       <a-select-option value="7z">7z</a-select-option>
                       <a-select-option value="restic">restic</a-select-option>
                       <a-select-option value="other">other</a-select-option>
-                      <a-select-option :value="null">N/A</a-select-option>
                     </a-select>
                   </a-descriptions-item>
                   <a-descriptions-item label="压缩大小(Bytes)">
                     <a-input-number v-model:value="editableBasicInfo.compressed_size" size="small" style="width: 100%" :min="0" />
                   </a-descriptions-item>
                   <a-descriptions-item label="上传时间">
-                     <a-date-picker 
-                        v-model:value="editableBasicInfo.upload_time_dayjs" 
-                        show-time 
-                        valueFormat="YYYY-MM-DD HH:mm:ss"
-                        format="YYYY-MM-DD HH:mm:ss" 
-                        placeholder="选择上传日期时间" 
-                        size="small" 
-                        style="width: 100%"
-                      />
+                    <a-date-picker
+                      v-model:value="editableBasicInfo.upload_time_dayjs"
+                      show-time
+                      valueFormat="YYYY-MM-DD HH:mm:ss"
+                      format="YYYY-MM-DD HH:mm:ss"
+                      placeholder="选择上传日期时间"
+                      size="small"
+                      style="width: 100%"
+                    />
                   </a-descriptions-item>
                   <a-descriptions-item label="密码">
                     <a-input v-model:value="editableBasicInfo.password" size="small" />
                   </a-descriptions-item>
                   <a-descriptions-item label="生肉">
-                    <a-select v-model:value="editableBasicInfo.raw" size="small" style="width: 100px">
-                        <a-select-option :value="1">是</a-select-option>
-                        <a-select-option :value="0">否</a-select-option>
-                        <a-select-option :value="null">未知</a-select-option>
+                    <a-select v-model:value="editableBasicInfo.raw" size="small" style="width: 100px" allow-clear>
+                      <a-select-option :value="1">有</a-select-option>
+                      <a-select-option :value="0">没有</a-select-option>
                     </a-select>
                   </a-descriptions-item>
-                  <a-descriptions-item label="特殊标签">
-                    <a-input v-model:value="editableBasicInfo.special_tags" size="small" placeholder="用逗号或空格分隔" />
+                  <a-descriptions-item label="游戏标签">
+                    <a-select
+                      v-model:value="editableBasicInfo.tags"
+                      mode="tags"
+                      style="width: 100%"
+                      placeholder="输入标签后按回车添加"
+                      :token-separators="[',', ' ']"
+                      allow-clear
+                    >
+                    </a-select>
                   </a-descriptions-item>
                   <a-descriptions-item label="图片名称">
                     <a-input v-model:value="editableBasicInfo.image_name" size="small" />
@@ -104,7 +110,6 @@
                   <a-descriptions-item label="存储名称">{{ gameDetails.storage_name || 'N/A' }}</a-descriptions-item>
                   <a-descriptions-item label="ID">{{ gameDetails.id }}</a-descriptions-item>
                   <a-descriptions-item label="开发商">{{ gameDetails.develop_name || 'N/A' }}</a-descriptions-item>
-                  <a-descriptions-item label="开发商ID">{{ gameDetails.develop_id || 'N/A' }}</a-descriptions-item>
                   <a-descriptions-item label="大小">{{ formatSize(gameDetails.size) }}</a-descriptions-item>
                   <a-descriptions-item label="压缩格式">{{ gameDetails.compression_format || 'N/A' }}</a-descriptions-item>
                   <a-descriptions-item label="压缩大小">{{ formatSize(gameDetails.compressed_size) }}</a-descriptions-item>
@@ -119,9 +124,9 @@
                       {{ formatRawStatus(gameDetails.raw) }}
                     </a-tag>
                   </a-descriptions-item>
-                  <a-descriptions-item label="特殊标签">
-                    <div v-if="gameDetails.special_tags && gameDetails.special_tags.trim() !== ''">
-                      <a-tag v-for="tag in splitTags(gameDetails.special_tags)" :key="tag" color="cyan">
+                  <a-descriptions-item label="游戏标签">
+                    <div v-if="gameDetails.tags && gameDetails.tags.length > 0">
+                      <a-tag v-for="tag in gameDetails.tags" :key="tag" color="blue" style="margin-bottom: 4px;">
                         {{ tag }}
                       </a-tag>
                     </div>
@@ -202,23 +207,22 @@
               <a-descriptions :column="1" size="small">
                 <template v-if="isEditingBackupStatus">
                   <a-descriptions-item label="状态">
-                    <a-select v-model:value="editableBackupStatus.status_123" size="small" style="width: 150px">
-                      <a-select-option :value="0">未处理</a-select-option>
+                    <a-select v-model:value="editableBackupStatus.status_123" size="small" style="width: 150px" allow-clear>
+                      <a-select-option :value="0">未备份</a-select-option>
                       <a-select-option :value="1">已备份</a-select-option>
                       <a-select-option :value="2">链接失效</a-select-option>
-                      <a-select-option :value="null">未知</a-select-option>
                     </a-select>
                   </a-descriptions-item>
                   <a-descriptions-item label="更新时间">
-                     <a-date-picker 
-                        v-model:value="editableBackupStatus.update_time_123_dayjs" 
-                        show-time 
-                        valueFormat="YYYY-MM-DD HH:mm:ss"
-                        format="YYYY-MM-DD HH:mm:ss" 
-                        placeholder="选择更新日期时间" 
-                        size="small" 
-                        style="width: 100%"
-                      />
+                    <a-date-picker
+                      v-model:value="editableBackupStatus.update_time_123_dayjs"
+                      show-time
+                      valueFormat="YYYY-MM-DD HH:mm:ss"
+                      format="YYYY-MM-DD HH:mm:ss"
+                      placeholder="选择更新日期时间"
+                      size="small"
+                      style="width: 100%"
+                    />
                   </a-descriptions-item>
                   <a-descriptions-item label="备份类型">
                     <a-input v-model:value="editableBackupStatus.backup_type_123" size="small" />
@@ -243,23 +247,22 @@
               <a-descriptions :column="1" size="small">
                 <template v-if="isEditingBackupStatus">
                   <a-descriptions-item label="状态">
-                    <a-select v-model:value="editableBackupStatus.baidu_status" size="small" style="width: 150px">
-                      <a-select-option :value="0">未处理</a-select-option>
+                    <a-select v-model:value="editableBackupStatus.baidu_status" size="small" style="width: 150px" allow-clear>
+                      <a-select-option :value="0">未备份</a-select-option>
                       <a-select-option :value="1">已备份</a-select-option>
                       <a-select-option :value="2">链接失效</a-select-option>
-                      <a-select-option :value="null">未知</a-select-option>
                     </a-select>
                   </a-descriptions-item>
                   <a-descriptions-item label="更新时间">
-                     <a-date-picker 
-                        v-model:value="editableBackupStatus.baidu_update_time_dayjs" 
-                        show-time 
-                        valueFormat="YYYY-MM-DD HH:mm:ss"
-                        format="YYYY-MM-DD HH:mm:ss" 
-                        placeholder="选择更新日期时间" 
-                        size="small" 
-                        style="width: 100%"
-                      />
+                    <a-date-picker
+                      v-model:value="editableBackupStatus.baidu_update_time_dayjs"
+                      show-time
+                      valueFormat="YYYY-MM-DD HH:mm:ss"
+                      format="YYYY-MM-DD HH:mm:ss"
+                      placeholder="选择更新日期时间"
+                      size="small"
+                      style="width: 100%"
+                    />
                   </a-descriptions-item>
                   <a-descriptions-item label="备份类型">
                     <a-input v-model:value="editableBackupStatus.baidu_backup_type" size="small" />
@@ -302,7 +305,6 @@ import {
   Descriptions as ADescriptions,
   DescriptionsItem as ADescriptionsItem,
   Tag as ATag,
-  TypographyTitle,
   TypographyParagraph,
   TypographyText,
   Tabs as ATabs,
@@ -315,7 +317,6 @@ import {
   InputNumber as AInputNumber,
   Select as ASelect,
   SelectOption as ASelectOption,
-  Switch as ASwitch, // Kept for reference if raw was a boolean switch
   Textarea as ATextarea,
   Modal,
   DatePicker as ADatePicker, // Added DatePicker
@@ -352,8 +353,8 @@ const fetchGameDetails = async () => {
     const details = await invoke('get_game_details_by_id', { id: gameId.value });
     if (details) {
       gameDetails.value = details;
-      cancelEditBasicInfo(); // Reset edit state
-      cancelEditBackupStatus(); // Reset edit state
+      cancelEditBasicInfo();
+      cancelEditBackupStatus();
     } else {
       gameDetails.value = null;
       message.warning('未找到指定 ID 的游戏数据');
@@ -376,16 +377,15 @@ const startEditBasicInfo = () => {
   Object.assign(editableBasicInfo, {
     game_name: gameDetails.value.game_name,
     storage_name: gameDetails.value.storage_name,
-    develop_id: gameDetails.value.develop_id, // Added
+    developName: gameDetails.value.develop_name,
     size: gameDetails.value.size,
-    raw: gameDetails.value.raw, // Expects 0, 1, or null
+    raw: gameDetails.value.raw,
     compression_format: gameDetails.value.compression_format,
     compressed_size: gameDetails.value.compressed_size,
-    // upload_time: gameDetails.value.upload_time, // Keep as string for direct input if not using datepicker
-    upload_time_dayjs: stringToDayjs(gameDetails.value.upload_time), // For DatePicker
+    upload_time_dayjs: stringToDayjs(gameDetails.value.upload_time),
     password: gameDetails.value.password,
     description: gameDetails.value.description,
-    special_tags: gameDetails.value.special_tags,
+    tags: gameDetails.value.tags ? [...gameDetails.value.tags] : [],
     image_name: gameDetails.value.image_name,
     image_url: gameDetails.value.image_url,
     img_url_preview: gameDetails.value.img_url_preview,
@@ -408,26 +408,25 @@ const saveBasicInfo = async () => {
     const dataToSend = {
       "游戏名称": editableBasicInfo.game_name,
       "存储名称": editableBasicInfo.storage_name,
-      "develop_id": editableBasicInfo.develop_id, // Added
+      "developName": editableBasicInfo.developName,
       "大小": editableBasicInfo.size,
       "生肉": editableBasicInfo.raw,
       "压缩格式": editableBasicInfo.compression_format,
       "压缩大小": editableBasicInfo.compressed_size,
-      // "上传时间": editableBasicInfo.upload_time, // If using direct input
       "上传时间": editableBasicInfo.upload_time_dayjs ? editableBasicInfo.upload_time_dayjs.format('YYYY-MM-DD HH:mm:ss') : null,
       "密码": editableBasicInfo.password,
       "补充说明": editableBasicInfo.description,
-      "特殊标签": editableBasicInfo.special_tags,
+      "tags": editableBasicInfo.tags ? editableBasicInfo.tags.map(tag => String(tag).trim()).filter(tag => tag !== '') : [],
       image_name: editableBasicInfo.image_name,
       image_url: editableBasicInfo.image_url,
       img_url_preview: editableBasicInfo.img_url_preview,
     };
-    // Filter out null values if backend expects absence rather than null for optional fields.
-    // For this setup, sending null should be fine for Option types in Rust.
+
     Object.keys(dataToSend).forEach(key => {
-        if (dataToSend[key] === undefined) { // Ensure undefined is not sent
-            dataToSend[key] = null;
-        }
+      if (dataToSend[key] === undefined) { // Ensure undefined is not sent
+          dataToSend[key] = null;
+      }
+      // 对于 tags 字段，如果为空数组，也发送，后端会处理
     });
 
 
@@ -551,21 +550,20 @@ const formatDate = (dateTimeStr) => {
   return dateTimeStr; // Fallback to original string if parsing fails
 };
 
-
 const formatRawStatus = (status) => {
-  if (status === 1) return '是';
-  if (status === 0) return '否';
+  if (status === 1) return '有';
+  if (status === 0) return '没有';
   return '未知';
 };
 const getRawStatusColor = (status) => {
-  if (status === 1) return 'red';
-  if (status === 0) return 'green';
-  return 'default';
+  if (status === 1) return 'green';
+  if (status === 0) return 'red';
+  return 'grey';
 };
 
 const formatBackupStatus = (status) => {
   switch (status) {
-    case 0: return '未处理';
+    case 0: return '未备份';
     case 1: return '已备份';
     case 2: return '链接失效';
     default: return '未知';
@@ -578,11 +576,6 @@ const getBackupStatusColor = (status) => {
     case 2: return 'red';    // Link invalid
     default: return 'default';
   }
-};
-
-const splitTags = (tagsStr) => {
-  if (!tagsStr) return [];
-  return tagsStr.split(/[,，\s]+/).filter(tag => tag.trim() !== '');
 };
 
 const coverImageSrc = computed(() => {
