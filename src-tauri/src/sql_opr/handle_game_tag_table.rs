@@ -61,6 +61,7 @@ pub fn add_tag(app_handle: AppHandle, tag_name: String) -> Result<i64, String> {
         return Err(format!("数据库文件不存在: {}", db_path_str));
     }
 
+    #[allow(unused_mut)]
     let mut conn = Connection::open(db_path)
         .map_err(|e| format!("无法连接数据库 '{}': {}", db_path_str, e))?;
 

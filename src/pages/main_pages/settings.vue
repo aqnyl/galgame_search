@@ -37,6 +37,13 @@
       </FormItem>
     </Form>
   </Card>
+
+  <Card title="关于软件" :bordered="false" class="content-card" style="margin-top: 20px;">
+    <p>软件名称: xgalgame_search</p>
+    <p>版本: v0.4.5</p>
+    <p>作者: xtnxnb</p>
+    <p>邮箱: lingancheng518@gmail.com</p>
+  </Card>
 </template>
 
 <script setup>
