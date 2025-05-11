@@ -217,19 +217,10 @@ const fetchGames = async () => {
 
 // --- 事件处理 ---
 const handlePageChange = (newPageNumber, newPageSize) => {
-  // newPageNumber: This is the new page number passed by the Pagination component.
-  // newPageSize: This is the current page size passed by the Pagination component.
-
-  // This is line ~222 or ~223 in your file, adjust logging line numbers if needed.
   console.log(
     `[handlePageChange] Pagination @change event received. New Page Number: ${newPageNumber}, Page Size: ${newPageSize}. Current 'currentPage' ref: ${currentPage.value}`
   );
 
-  // This is line ~224 or ~225, where the error 'newPageValue is not defined' was reported.
-  // We will now use 'newPageNumber' which IS defined as a parameter of this function.
-  // The v-model:current="currentPage" binding on the Pagination component
-  // should have already updated currentPage.value to newPageNumber.
-  // This 'if' block is an extra check and sync, though often not strictly necessary if v-model works as expected.
   if (currentPage.value !== newPageNumber) {
     console.warn(
       `[handlePageChange] Internal 'currentPage.value' (${currentPage.value}) differs from 'newPageNumber' from event (${newPageNumber}). Syncing 'currentPage.value'.`
