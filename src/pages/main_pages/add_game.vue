@@ -1,3 +1,4 @@
+
 <template>
   <Card title="添加新游戏" :bordered="false" class="content-card add-game-card">
     <Form
@@ -8,7 +9,6 @@
       @finish="handleSubmit"
       @finishFailed="handleFinishFailed"
     >
-      <!-- 游戏基本属性 -->
       <Divider orientation="left">游戏基本属性</Divider>
 
       <Row :gutter="16">
@@ -28,36 +28,37 @@
       </Row>
 
       <Row :gutter="16">
-         <Col :span="12">
-            <FormItem label="大小 (Bytes)" name="大小">
-              <InputNumber v-model:value="formState.大小" style="width: 100%" placeholder="请输入游戏解压后的大小 (字节)" :min="0" />
-            </FormItem>
-         </Col>
-         <Col :span="12">
-            <FormItem label="压缩大小 (Bytes)" name="压缩大小">
-              <InputNumber v-model:value="formState.压缩大小" style="width: 100%" placeholder="请输入压缩包的大小 (字节)" :min="0" />
-            </FormItem>
-         </Col>
+        <Col :span="12">
+          <FormItem label="大小 (Bytes)" name="大小">
+            <InputNumber v-model:value="formState.大小" style="width: 100%" placeholder="请输入游戏解压后的大小 (字节)" :min="0" />
+          </FormItem>
+        </Col>
+        <Col :span="12">
+          <FormItem label="压缩大小 (Bytes)" name="压缩大小">
+            <InputNumber v-model:value="formState.压缩大小" style="width: 100%" placeholder="请输入压缩包的大小 (字节)" :min="0" />
+          </FormItem>
+        </Col>
       </Row>
 
       <Row :gutter="16">
-         <Col :span="12">
-            <FormItem label="上传时间" name="上传时间">
-              <Row :gutter="8">
-                <Col :span="16">
-                  <DatePicker v-model:value="formState.上传时间" style="width: 100%" placeholder="选择上传日期" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
-                </Col>
-                <Col :span="8">
-                  <Button @click="setToday('上传时间')" style="width: 100%;">今天日期</Button>
-                </Col>
-              </Row>
-            </FormItem>
-         </Col>
-         <Col :span="12">
+        <Col :span="12">
+          <FormItem label="上传时间" name="上传时间">
+            <Row :gutter="8">
+              <Col :span="16">
+                <DatePicker v-model:value="formState.上传时间" style="width: 100%" placeholder="选择上传日期" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
+              </Col>
+              <Col :span="8">
+                <Button @click="setToday('上传时间')" style="width: 100%;">今天日期</Button>
+              </Col>
+            </Row>
+          </FormItem>
+        </Col>
+        <Col :span="12">
           <FormItem label="生肉" name="生肉">
             <Select v-model:value="formState.生肉" placeholder="是否为生肉">
               <SelectOption :value="1">是</SelectOption>
               <SelectOption :value="0">否</SelectOption>
+              <SelectOption :value="null">未知/N/A</SelectOption>
             </Select>
           </FormItem>
         </Col>
@@ -72,104 +73,107 @@
               <SelectOption value="7z">7Z</SelectOption>
               <SelectOption value="restic">restic</SelectOption>
               <SelectOption value="other">其他</SelectOption>
+              <SelectOption :value="null">N/A</SelectOption>
             </Select>
           </FormItem>
         </Col>
         <Col :span="12">
           <FormItem label="密码" name="密码">
-            <Input v-model:value="formState.密码" placeholder="请输入解压密码 (如有)" />
+            <Input v-model:value="formState.密码" placeholder="请输入解压密码 (必填)" />
           </FormItem>
         </Col>
       </Row>
 
-       <Row :gutter="16">
-         <Col :span="12">
-           <FormItem label="图片名称" name="image_name">
-             <Input v-model:value="formState.image_name" placeholder="请输入图片文件名 (例如 cover.jpg)" />
-           </FormItem>
-         </Col>
-         <Col :span="12">
-           <FormItem label="特殊标签" name="特殊标签">
-             <Input v-model:value="formState.特殊标签" placeholder="请输入特殊标签 (用逗号分隔)" />
-           </FormItem>
-         </Col>
-       </Row>
+      <Row :gutter="16">
+        <Col :span="12">
+          <FormItem label="图片名称" name="image_name">
+            <Input v-model:value="formState.image_name" placeholder="请输入图片文件名 (例如 cover.webp)" />
+          </FormItem>
+        </Col>
+        <Col :span="12">
+          <FormItem label="特殊标签" name="特殊标签">
+            <Input v-model:value="formState.特殊标签" placeholder="请输入特殊标签 (用逗号分隔)" />
+          </FormItem>
+        </Col>
+      </Row>
 
-       <Row :gutter="16">
-         <Col :span="12">
-           <FormItem label="图片链接" name="image_url">
-             <Input v-model:value="formState.image_url" placeholder="请输入完整图片链接" />
-           </FormItem>
-         </Col>
-         <Col :span="12">
-           <FormItem label="预览图片链接" name="img_url_preview">
-             <Input v-model:value="formState.img_url_preview" placeholder="请输入预览图链接 (可选)" />
-           </FormItem>
-         </Col>
-       </Row>
+      <Row :gutter="16">
+        <Col :span="12">
+          <FormItem label="图片链接" name="image_url">
+            <Input v-model:value="formState.image_url" placeholder="请输入完整图片链接" />
+          </FormItem>
+        </Col>
+        <Col :span="12">
+          <FormItem label="预览图片链接" name="img_url_preview">
+            <Input v-model:value="formState.img_url_preview" placeholder="请输入预览图链接 (可选)" />
+          </FormItem>
+        </Col>
+      </Row>
+
+      <Row :gutter="16">
+          <Col :span="12">
+            <FormItem label="开发商ID" name="develop_id">
+              <InputNumber v-model:value="formState.develop_id" style="width: 100%" placeholder="输入开发商ID (可选, 数字)" :min="1" />
+            </FormItem>
+          </Col>
+           </Row>
 
       <FormItem label="补充说明" name="补充说明">
         <Textarea v-model:value="formState.补充说明" style="height: 120px;" placeholder="请输入补充说明信息" />
       </FormItem>
 
-      <!-- 上传情况 -->
-      <Divider orientation="left">上传情况</Divider>
+      <Divider orientation="left">上传情况 (可选)</Divider>
 
       <Row :gutter="24">
-        <!-- 123 盘 -->
         <Col :span="12">
           <Card size="small" title="123 盘" class="inner-card">
-            <FormItem label="状态" name="123_status">
-              <Select v-model:value="formState['123_status']" placeholder="选择上传状态">
-                <SelectOption :value="0">未上传</SelectOption>
-                <SelectOption :value="1">上传中</SelectOption>
-                <SelectOption :value="2">已上传</SelectOption>
-                <SelectOption :value="3">失败</SelectOption>
-                <SelectOption :value="4">未知</SelectOption>
+            <FormItem label="状态" name="status_123"> <Select v-model:value="formState.status_123" placeholder="选择上传状态">
+                <SelectOption :value="0">未处理</SelectOption>
+                <SelectOption :value="1">已备份</SelectOption>
+                <SelectOption :value="2">链接失效</SelectOption>
+                <SelectOption :value="null">N/A</SelectOption>
               </Select>
             </FormItem>
-            <FormItem label="更新时间" name="123_update_time">
-               <Row :gutter="8">
-                 <Col :span="16">
-                   <DatePicker v-model:value="formState['123_update_time']" style="width: 100%" placeholder="选择更新时间" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
-                 </Col>
-                 <Col :span="8">
-                   <Button @click="setToday('123_update_time')" style="width: 100%;">今天日期</Button>
-                 </Col>
-               </Row>
+            <FormItem label="更新时间" name="update_time_123">
+              <Row :gutter="8">
+                <Col :span="16">
+                  <DatePicker v-model:value="formState.update_time_123" style="width: 100%" placeholder="选择更新时间" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
+                </Col>
+                <Col :span="8">
+                  <Button @click="setToday('update_time_123')" style="width: 100%;">今天日期</Button>
+                </Col>
+              </Row>
             </FormItem>
-            <FormItem label="备份类型" name="123_backup_type">
-              <Input v-model:value="formState['123_backup_type']" placeholder="例如：完整备份, 增量备份" />
+            <FormItem label="备份类型" name="backup_type_123">
+              <Input v-model:value="formState.backup_type_123" placeholder="例如：完整备份, 增量备份" />
             </FormItem>
-            <FormItem label="说明" name="123_explain">
-              <Textarea v-model:value="formState['123_explain']" style="height: 120px;" placeholder="关于 123 盘上传的说明" />
+            <FormItem label="说明" name="explain_123">
+              <Textarea v-model:value="formState.explain_123" style="height: 120px;" placeholder="关于 123 盘上传的说明" />
             </FormItem>
           </Card>
         </Col>
 
-        <!-- 百度网盘 -->
         <Col :span="12">
           <Card size="small" title="百度网盘" class="inner-card">
             <FormItem label="状态" name="baidu_status">
               <Select v-model:value="formState.baidu_status" placeholder="选择上传状态">
-                <SelectOption :value="0">未上传</SelectOption>
-                <SelectOption :value="1">上传中</SelectOption>
-                <SelectOption :value="2">已上传</SelectOption>
-                <SelectOption :value="3">失败</SelectOption>
-                <SelectOption :value="4">未知</SelectOption>
+                <SelectOption :value="0">未处理</SelectOption>
+                <SelectOption :value="1">已备份</SelectOption>
+                <SelectOption :value="2">链接失效</SelectOption>
+                <SelectOption :value="null">N/A</SelectOption>
               </Select>
             </FormItem>
             <FormItem label="更新时间" name="baidu_update_time">
-               <Row :gutter="8">
-                 <Col :span="16">
-                   <DatePicker v-model:value="formState.baidu_update_time" style="width: 100%" placeholder="选择更新时间" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
-                 </Col>
-                 <Col :span="8">
-                   <Button @click="setToday('baidu_update_time')" style="width: 100%;">今天日期</Button>
-                 </Col>
-               </Row>
+              <Row :gutter="8">
+                <Col :span="16">
+                  <DatePicker v-model:value="formState.baidu_update_time" style="width: 100%" placeholder="选择更新时间" valueFormat="YYYY-MM-DD HH:mm:ss" show-time />
+                </Col>
+                <Col :span="8">
+                  <Button @click="setToday('baidu_update_time')" style="width: 100%;">今天日期</Button>
+                </Col>
+              </Row>
             </FormItem>
-             <FormItem label="备份类型" name="baidu_backup_type">
+            <FormItem label="备份类型" name="baidu_backup_type">
               <Input v-model:value="formState.baidu_backup_type" placeholder="例如：完整备份, 秒传链接" />
             </FormItem>
             <FormItem label="说明" name="baidu_explain">
@@ -179,10 +183,8 @@
         </Col>
       </Row>
 
-      <!-- 快速填写 - 修改布局，添加拖拽区域 -->
       <Divider orientation="left">快速填写 (支持拖拽)</Divider>
 
-      <!-- 游戏路径 -->
       <Row :gutter="16" align="top" class="quick-fill-row">
         <Col :span="8">
           <div
@@ -192,21 +194,20 @@
             @dragover.prevent
             @drop.prevent="handleDomDrop($event, 'game')"
           >
-             <p v-if="!isWindowDraggingOver">拖拽<br/>游戏目录<br/>到此处</p>
-             <p v-else>松开鼠标<br/>放置文件</p>
+            <p v-if="!isWindowDraggingOver">拖拽<br/>游戏目录<br/>到此处</p>
+            <p v-else>松开鼠标<br/>放置文件</p>
           </div>
         </Col>
         <Col :span="16">
           <FormItem label="游戏路径 (目录)" name="quick_fill_game_path" class="quick-fill-form-item">
-             <Input v-model:value="formState.quick_fill_game_path" placeholder="输入或拖拽游戏文件夹路径" />
+            <Input v-model:value="formState.quick_fill_game_path" placeholder="输入或拖拽游戏文件夹路径" />
           </FormItem>
           <FormItem class="quick-fill-button-item">
-             <Button type="dashed" @click="handleParseGamePath" style="width: 100%;">解析游戏</Button>
+            <Button type="dashed" @click="handleParseGamePath" style="width: 100%;">解析游戏</Button>
           </FormItem>
         </Col>
       </Row>
 
-      <!-- 备份路径 -->
       <Row :gutter="16" align="top" class="quick-fill-row">
         <Col :span="8">
           <div
@@ -216,45 +217,43 @@
             @dragover.prevent
             @drop.prevent="handleDomDrop($event, 'archive')"
           >
-             <p v-if="!isWindowDraggingOver">拖拽<br/>备份文件/目录<br/>到此处</p>
-             <p v-else>松开鼠标<br/>放置文件</p>
+            <p v-if="!isWindowDraggingOver">拖拽<br/>备份文件/目录<br/>到此处</p>
+            <p v-else>松开鼠标<br/>放置文件</p>
           </div>
         </Col>
         <Col :span="16">
           <FormItem label="备份路径 (文件或目录)" name="quick_fill_archive_path" class="quick-fill-form-item">
-             <Input v-model:value="formState.quick_fill_archive_path" placeholder="输入或拖拽备份压缩包文件或 restic 目录" />
+            <Input v-model:value="formState.quick_fill_archive_path" placeholder="输入或拖拽备份压缩包文件或 restic 目录" />
           </FormItem>
-           <FormItem class="quick-fill-button-item">
-             <Button type="dashed" @click="handleParseArchivePath" style="width: 100%;">解析备份</Button>
-           </FormItem>
+          <FormItem class="quick-fill-button-item">
+            <Button type="dashed" @click="handleParseArchivePath" style="width: 100%;">解析备份</Button>
+          </FormItem>
         </Col>
       </Row>
 
-       <!-- 图片路径 -->
-       <Row :gutter="16" align="top" class="quick-fill-row">
-         <Col :span="8">
-           <div
-             ref="imageDropZoneRef"
-             class="drop-zone image-drop-zone"
-             :class="{ 'drag-over': isWindowDraggingOver }"
-             @dragover.prevent
-             @drop.prevent="handleDomDrop($event, 'image')"
-           >
-              <p v-if="!isWindowDraggingOver">拖拽<br/>图片文件<br/>到此处</p>
-              <p v-else>松开鼠标<br/>放置文件</p>
-           </div>
-         </Col>
-         <Col :span="16">
-           <FormItem label="图片路径 (文件)" name="quick_fill_image_path" class="quick-fill-form-item">
-              <Input v-model:value="formState.quick_fill_image_path" placeholder="输入或拖拽备份图片文件路径" />
-           </FormItem>
-            <FormItem class="quick-fill-button-item">
-              <Button type="dashed" @click="handleParseImagePath" style="width: 100%;">解析图片</Button>
-            </FormItem>
-         </Col>
-       </Row>
+      <Row :gutter="16" align="top" class="quick-fill-row">
+        <Col :span="8">
+          <div
+            ref="imageDropZoneRef"
+            class="drop-zone image-drop-zone"
+            :class="{ 'drag-over': isWindowDraggingOver }"
+            @dragover.prevent
+            @drop.prevent="handleDomDrop($event, 'image')"
+          >
+            <p v-if="!isWindowDraggingOver">拖拽<br/>图片文件<br/>到此处</p>
+            <p v-else>松开鼠标<br/>放置文件</p>
+          </div>
+        </Col>
+        <Col :span="16">
+          <FormItem label="图片路径 (文件)" name="quick_fill_image_path" class="quick-fill-form-item">
+            <Input v-model:value="formState.quick_fill_image_path" placeholder="输入或拖拽备份图片文件路径" />
+          </FormItem>
+          <FormItem class="quick-fill-button-item">
+            <Button type="dashed" @click="handleParseImagePath" style="width: 100%;">解析图片</Button>
+          </FormItem>
+        </Col>
+      </Row>
 
-      <!-- 提交按钮 -->
       <FormItem :wrapper-col="{ span: 24 }" style="text-align: center; margin-top: 32px;">
         <Button type="primary" html-type="submit" size="large">提交新游戏</Button>
         <Button style="margin-left: 10px;" @click="resetForm">重置表单</Button>
@@ -282,103 +281,91 @@ import {
   message,
   InputGroup
 } from 'ant-design-vue';
-// 导入 Tauri 的 invoke 函数
 import { invoke } from '@tauri-apps/api/core';
-// 导入 Tauri 事件监听相关
 import { listen } from '@tauri-apps/api/event';
-// 导入 dayjs 用于日期处理
 import dayjs from 'dayjs';
 
-// --- 新增 Refs for drop zones ---
 const gameDropZoneRef = ref(null);
 const archiveDropZoneRef = ref(null);
 const imageDropZoneRef = ref(null);
-// --- 新增：拖拽状态管理 ---
-const isWindowDraggingOver = ref(false); // 窗口全局拖拽状态
+const isWindowDraggingOver = ref(false);
 
-// 表单的响应式状态
-const formRef = ref(); // 用于访问表单实例方法 (如 resetFields)
+const formRef = ref();
 const formState = reactive({
-  // galgame_info 字段 (与后端 NewGameInfo 结构体对应)
+  // galgame_info 字段
   游戏名称: '',
   存储名称: '',
-  大小: null, // 单位 Bytes
-  生肉: undefined,
-  压缩格式: undefined,
-  压缩大小: null, // 单位 Bytes
-  上传时间: null, // YYYY-MM-DD HH:mm:ss
-  密码: '', // 密码是必填项
+  大小: null,
+  生肉: null, // Changed from undefined to null for clearer optionality
+  压缩格式: null, // Changed from undefined to null
+  压缩大小: null,
+  上传时间: null,
+  密码: '',
   补充说明: '',
   特殊标签: '',
   image_name: '',
   image_url: '',
   img_url_preview: '',
-  // update_info 字段 (与后端 UpdateInfoData 结构体对应)
-  '123_status': undefined,
-  '123_update_time': null, // YYYY-MM-DD HH:mm:ss
-  '123_backup_type': '',
-  '123_explain': '',
-  baidu_status: undefined,
-  baidu_update_time: null, // YYYY-MM-DD HH:mm:ss
+  develop_id: null, // Added develop_id
+
+  // update_info 字段 (using direct keys for easier access in template)
+  status_123: null, // Changed from undefined
+  update_time_123: null,
+  backup_type_123: '',
+  explain_123: '',
+  baidu_status: null, // Changed from undefined
+  baidu_update_time: null,
   baidu_backup_type: '',
   baidu_explain: '',
-  // 快速填写字段 (这些不直接提交到后端)
+
+  // 快速填写字段
   quick_fill_game_path: '',
   quick_fill_archive_path: '',
   quick_fill_image_path: '',
 });
 
-// 表单验证规则
 const rules = {
   游戏名称: [{ required: true, message: '请输入游戏名称', trigger: 'blur' }],
   存储名称: [{ required: true, message: '请输入存储名称', trigger: 'blur' }],
-  密码: [{ required: true, message: '请输入密码', trigger: 'blur' }], // 添加密码验证规则
-  // 可以为其他字段添加验证规则，例如 URL 格式、数字范围等
-  // image_url: [{ type: 'url', message: '请输入有效的图片链接', trigger: 'blur' }],
-  // img_url_preview: [{ type: 'url', message: '请输入有效的预览图片链接', trigger: 'blur' }],
+  密码: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  // image_url: [{ type: 'url', message: '请输入有效的图片链接', trigger: ['blur', 'change'] }],
+  // img_url_preview: [{ type: 'url', message: '请输入有效的预览图片链接', trigger: ['blur', 'change'] }],
 };
 
-// 表单提交处理
 const handleSubmit = async (values) => {
   console.log('表单验证通过，准备提交:', values);
 
-  // 1. 准备 galgame_info 数据
   const gameDataPayload = {
-    游戏名称: values.游戏名称,
-    存储名称: values.存储名称,
-    // 注意：前端表单是 Bytes，后端 NewGameInfo 需要的是 Option<i64> (字节)
-    // 这里我们假设后端 insert/update 逻辑能处理 null，或者需要在这里转换
-    // 暂时保持不变，让后端处理 null
-    大小: values.大小,
-    生肉: values.生肉,
-    压缩格式: values.压缩格式,
-    压缩大小: values.压缩大小,
-    上传时间: values.上传时间,
-    密码: values.密码,
-    补充说明: values.补充说明,
-    特殊标签: values.特殊标签,
-    image_name: values.image_name,
-    image_url: values.image_url,
-    img_url_preview: values.img_url_preview,
+    "游戏名称": values.游戏名称,
+    "存储名称": values.存储名称,
+    "大小": values.大小, // Option<i64> - null is fine
+    "生肉": values.生肉,   // Option<i64> - null is fine, or 0/1
+    "压缩格式": values.压缩格式, // Option<String>
+    "压缩大小": values.压缩大小, // Option<i64>
+    "上传时间": values.上传时间, // Option<String>
+    "密码": values.密码,       // String
+    "补充说明": values.补充说明, // Option<String>
+    "特殊标签": values.特殊标签, // Option<String>
+    image_name: values.image_name || null, // Ensure null if empty for Option<String>
+    image_url: values.image_url || null,
+    img_url_preview: values.img_url_preview || null,
+    develop_id: values.develop_id // Option<i64>
   };
 
+  // Filter out null values for optional fields if backend prefers absence over null
+  // For now, sending null for Option fields is generally fine with Serde.
+
   try {
-    // 2. 调用后端 insert_galgame_info 命令
     console.log('调用 insert_galgame_info, payload:', gameDataPayload);
-    // 注意：后端 insert_galgame_info 的 NewGameInfo 结构体中 size 和 compressed_size
-    // 期望的是 Option<i64> (字节)。如果前端传的是 Bytes，后端需要转换或前端在这里转换。
-    // 为了简化，我们假设后端 insert/update 时会忽略这些字段，或者前端应该传字节。
-    // 这里暂时不修改 payload，但实际应用中需要注意单位统一！
     const newGameId = await invoke('insert_galgame_info', { gameData: gameDataPayload });
     console.log('后端返回新游戏 ID:', newGameId);
     message.success(`游戏 "${values.游戏名称}" 添加成功 (ID: ${newGameId})!`);
 
-    // 3. 检查是否有 update_info 数据需要更新
     const updateDataPayload = {
-      '123_status': values['123_status'],
-      '123_update_time': values['123_update_time'],
-      '123_backup_type': values['123_backup_type']?.trim() || null,
-      '123_explain': values['123_explain']?.trim() || null,
+      "123_status": values.status_123, // Renamed from formState['123_status']
+      "123_update_time": values.update_time_123,
+      "123_backup_type": values.backup_type_123?.trim() || null,
+      "123_explain": values.explain_123?.trim() || null,
       baidu_status: values.baidu_status,
       baidu_update_time: values.baidu_update_time,
       baidu_backup_type: values.baidu_backup_type?.trim() || null,
@@ -393,15 +380,12 @@ const handleSubmit = async (values) => {
         await invoke('update_galgame_update_info', { gameId: newGameId, updateData: updateDataPayload });
         message.success(`游戏 (ID: ${newGameId}) 的网盘信息已更新!`);
       } catch (updateError) {
-         console.error('更新 update_info 失败:', updateError);
-         const errorMsg = typeof updateError === 'string' ? updateError : (updateError.message || '未知错误');
-         message.error(`添加游戏成功，但更新网盘信息失败: ${errorMsg}`);
+        console.error('更新 update_info 失败:', updateError);
+        const errorMsg = typeof updateError === 'string' ? updateError : (updateError.message || '未知错误');
+        message.error(`添加游戏成功，但更新网盘信息失败: ${errorMsg}`);
       }
     }
-
-    // 4. 成功后重置表单
     resetForm();
-
   } catch (error) {
     console.error('提交游戏信息失败:', error);
     const errorMsg = typeof error === 'string' ? error : (error.message || '未知错误');
@@ -409,234 +393,180 @@ const handleSubmit = async (values) => {
   }
 };
 
-// 表单验证失败处理
 const handleFinishFailed = errors => {
   console.log('表单验证失败:', errors);
   message.warning('请检查表单必填项或格式是否正确');
 };
 
-// 重置表单
 const resetForm = () => {
   formRef.value.resetFields();
+  // Reset non-form-item fields manually
   formState.quick_fill_game_path = '';
   formState.quick_fill_archive_path = '';
   formState.quick_fill_image_path = '';
+  // Ensure all fields in formState are reset if not covered by resetFields
+  // e.g. those not directly bound with 'name' in FormItem but are in formState
+    formState.游戏名称 = '';
+    formState.存储名称 = '';
+    formState.大小 = null;
+    formState.生肉 = null;
+    formState.压缩格式 = null;
+    formState.压缩大小 = null;
+    formState.上传时间 = null;
+    formState.密码 = '';
+    formState.补充说明 = '';
+    formState.特殊标签 = '';
+    formState.image_name = '';
+    formState.image_url = '';
+    formState.img_url_preview = '';
+    formState.develop_id = null;
+    formState.status_123 = null;
+    formState.update_time_123 = null;
+    formState.backup_type_123 = '';
+    formState.explain_123 = '';
+    formState.baidu_status = null;
+    formState.baidu_update_time = null;
+    formState.baidu_backup_type = '';
+    formState.baidu_explain = '';
+
   message.info('表单已重置');
 };
 
-// --- 新增：设置日期为今天 ---
 const setToday = (fieldName) => {
   formState[fieldName] = dayjs().format('YYYY-MM-DD HH:mm:ss');
-  message.success(`${fieldName} 已设置为今天日期`);
+  message.success(`${fieldName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())} 已设置为今天日期`);
 };
 
-// --- 新增：Tauri 窗口级拖拽事件处理器 ---
 const handleTauriDragEnter = () => {
-    console.log('Tauri DRAG_ENTER event received.');
-    if (!isWindowDraggingOver.value) {
-        isWindowDraggingOver.value = true;
-        console.log('Setting window drag-over state.');
-    }
+  if (!isWindowDraggingOver.value) isWindowDraggingOver.value = true;
 };
-
 const handleTauriDragLeave = () => {
-    console.log('Tauri DRAG_LEAVE or DRAG_DROP_CANCELLED event received.');
-    // DRAG_LEAVE 或 DRAG_DROP_CANCELLED 都意味着拖拽结束或移出窗口
-    if (isWindowDraggingOver.value) {
-        isWindowDraggingOver.value = false;
-        console.log('Resetting window drag-over state.');
-    }
+  if (isWindowDraggingOver.value) isWindowDraggingOver.value = false;
 };
-
 const handleDomDrop = (event, zoneName) => {
-  // DOM drop 仅用于阻止默认行为, 并提供调试信息
   event.preventDefault();
   console.log(`DOM Drop detected on zone: ${zoneName}.`);
 };
 
-// --- 新增：Tauri 文件拖放事件处理器 (核心逻辑) ---
 const handleFileDropEvent = async (event) => {
-  console.log('Tauri DRAG_DROP event received, payload:', JSON.stringify(event.payload));
+  isWindowDraggingOver.value = false; // Reset global drag state on any drop
   const dropPosition = event.payload.position;
-  let determinedZone = null; // 用于存储判断出的区域
-
-  // 重置全局拖拽状态
-  isWindowDraggingOver.value = false;
+  let determinedZone = null;
 
   if (event.payload && Array.isArray(event.payload.paths) && event.payload.paths.length > 0 && dropPosition) {
     const droppedPath = event.payload.paths[0];
-
-    // --- 使用坐标判断目标区域 ---
     const zones = [
-        { name: 'game', ref: gameDropZoneRef.value },
-        { name: 'archive', ref: archiveDropZoneRef.value },
-        { name: 'image', ref: imageDropZoneRef.value },
+      { name: 'game', ref: gameDropZoneRef.value },
+      { name: 'archive', ref: archiveDropZoneRef.value },
+      { name: 'image', ref: imageDropZoneRef.value },
     ];
 
     for (const zone of zones) {
-        if (zone.ref) {
-            const rect = zone.ref.getBoundingClientRect();
-            if (
-                dropPosition.x >= rect.left &&
-                dropPosition.x <= rect.right &&
-                dropPosition.y >= rect.top &&
-                dropPosition.y <= rect.bottom
-            ) {
-                determinedZone = zone.name;
-                console.log(`Drop detected inside zone: ${determinedZone}`);
-                break; // 找到第一个匹配的区域即可
-            }
+      if (zone.ref) {
+        const rect = zone.ref.getBoundingClientRect();
+        if (dropPosition.x >= rect.left && dropPosition.x <= rect.right && dropPosition.y >= rect.top && dropPosition.y <= rect.bottom) {
+          determinedZone = zone.name;
+          break;
         }
+      }
     }
 
     console.log(`Path dropped: ${droppedPath}. Determined zone: ${determinedZone}`);
-
     if (determinedZone) {
       try {
-          if (determinedZone === 'game') {
-            formState.quick_fill_game_path = droppedPath;
-            await handleParseGamePath(); // 自动调用解析
-          } else if (determinedZone === 'archive') {
-            formState.quick_fill_archive_path = droppedPath;
-            await handleParseArchivePath(); // 自动调用解析
-          } else if (determinedZone === 'image') {
-            formState.quick_fill_image_path = droppedPath;
-            await handleParseImagePath(); // 自动调用解析
-          }
-          message.success(`路径已填入 ${determinedZone} 输入框并尝试解析`);
+        if (determinedZone === 'game') {
+          formState.quick_fill_game_path = droppedPath;
+          await handleParseGamePath();
+        } else if (determinedZone === 'archive') {
+          formState.quick_fill_archive_path = droppedPath;
+          await handleParseArchivePath();
+        } else if (determinedZone === 'image') {
+          formState.quick_fill_image_path = droppedPath;
+          await handleParseImagePath();
+        }
+        message.success(`路径已填入 ${determinedZone} 输入框并尝试解析`);
       } catch (e) {
-          console.error(`Error auto-parsing after drop on ${determinedZone}:`, e);
-          // 解析函数内部已经有 message.error，这里可以不再重复提示
+        console.error(`Error auto-parsing after drop on ${determinedZone}:`, e);
       }
     } else {
-      console.warn('Drop occurred, but could not determine target zone based on coordinates.');
-      message.warn('文件已拖放，但未能确定目标区域，请确保鼠标在目标框内松开');
+      message.warn('文件已拖放，但未能确定目标区域');
     }
   } else {
     console.warn('Received DRAG_DROP event, but payload paths or position is invalid:', event.payload);
   }
 };
 
-// --- 新增：设置 Tauri 事件监听 ---
-let unlistenDrop = null;
-let unlistenEnter = null;
-let unlistenLeave = null;
-let unlistenCancel = null;
-
+let unlistenDrop = null, unlistenEnter = null, unlistenLeave = null, unlistenCancel = null;
 onMounted(async () => {
   try {
-    // 使用明确的字符串事件名称
     unlistenDrop = await listen('tauri://drag-drop', handleFileDropEvent);
-    console.log('Started listening for tauri://drag-drop.');
     unlistenEnter = await listen('tauri://drag-enter', handleTauriDragEnter);
-    console.log('Started listening for tauri://drag-enter.');
     unlistenLeave = await listen('tauri://drag-leave', handleTauriDragLeave);
-    console.log('Started listening for tauri://drag-leave.');
-    unlistenCancel = await listen('tauri://drag-drop-cancelled', handleTauriDragLeave); // 取消也视为离开
-    console.log('Started listening for tauri://drag-drop-cancelled.');
+    unlistenCancel = await listen('tauri://drag-drop-cancelled', handleTauriDragLeave);
   } catch (e) {
     console.error("Failed to listen for Tauri drag/drop events:", e?.message || e);
     message.error(`无法监听文件拖放事件: ${e?.message || e}`);
   }
 });
-
-// --- 新增：移除 Tauri 事件监听 ---
 onUnmounted(() => {
   if (unlistenDrop) unlistenDrop();
   if (unlistenEnter) unlistenEnter();
   if (unlistenLeave) unlistenLeave();
   if (unlistenCancel) unlistenCancel();
-  console.log('Stopped listening for Tauri drag/drop events.');
 });
 
-// --- 修改：处理游戏路径解析 ---
 const handleParseGamePath = async () => {
   const pathStr = formState.quick_fill_game_path;
-  if (!pathStr) {
-    message.warn('请输入或拖拽游戏路径 (目录)'); // 修改提示
-    return; // 返回 undefined 表示未执行或失败
-  }
-  console.log('开始解析游戏路径:', pathStr);
+  if (!pathStr) { message.warn('请输入或拖拽游戏路径 (目录)'); return; }
   try {
     const result = await invoke('file_parse_galgame', { pathStr });
-    console.log('游戏路径解析结果:', result);
     formState.游戏名称 = result.game_name;
     formState.大小 = result.size;
-    formState.上传时间 = result.upload_time;
+    formState.上传时间 = result.upload_time; // Ensure this is in YYYY-MM-DD HH:mm:ss
     formState.密码 = result.password;
     message.success('游戏信息已填入');
-    return true; // 返回 true 表示成功
   } catch (error) {
-    console.error('解析游戏路径失败:', error);
-    const errorMsg = typeof error === 'string' ? error : (error.message || '未知错误');
-    message.error(`解析游戏路径失败: ${errorMsg}`);
-    throw error; // 抛出错误，让调用者 (handleFileDropEvent) 知道失败
+    message.error(`解析游戏路径失败: ${error}`); throw error;
   }
 };
-
-// --- 修改：处理备份压缩包路径解析 ---
 const handleParseArchivePath = async () => {
   const pathStr = formState.quick_fill_archive_path;
-  if (!pathStr) {
-    message.warn('请输入或拖拽备份路径 (文件或目录)'); // 修改提示
-    return;
-  }
-  console.log('开始解析备份路径:', pathStr);
+  if (!pathStr) { message.warn('请输入或拖拽备份路径 (文件或目录)'); return; }
   try {
     const result = await invoke('file_parse_backup_info', { pathStr });
-    console.log('备份路径解析结果:', result);
     formState.存储名称 = result.storage_name;
     formState.压缩大小 = result.compressed_size;
-    const formatLower = result.compression_format.toLowerCase();
+    const formatLower = result.compression_format?.toLowerCase();
     if (['zip', 'rar', '7z', 'restic', 'other'].includes(formatLower)) {
-        formState.压缩格式 = formatLower;
+      formState.压缩格式 = formatLower;
     } else if (formatLower) {
-        formState.压缩格式 = 'other';
+      formState.压缩格式 = 'other';
     } else {
-        formState.压缩格式 = undefined;
+      formState.压缩格式 = null;
     }
     message.success('备份信息已填入');
-    return true;
   } catch (error) {
-    console.error('解析备份路径失败:', error);
-    const errorMsg = typeof error === 'string' ? error : (error.message || '未知错误');
-    message.error(`解析备份路径失败: ${errorMsg}`);
-    throw error;
+    message.error(`解析备份路径失败: ${error}`); throw error;
   }
 };
-
-// --- 修改：处理备份图片路径解析 ---
 const handleParseImagePath = async () => {
   const pathStr = formState.quick_fill_image_path;
-  if (!pathStr) {
-    message.warn('请输入或拖拽图片路径 (文件)'); // 修改提示
-    return;
-  }
-  console.log('开始解析图片路径:', pathStr);
-   try {
+  if (!pathStr) { message.warn('请输入或拖拽图片路径 (文件)'); return; }
+  try {
     const result = await invoke('file_parse_image', { pathStr });
-    console.log('图片路径解析结果:', result);
     formState.image_name = result.image_name;
     message.success('图片名称已填入');
-    return true;
   } catch (error) {
-    console.error('解析图片路径失败:', error);
-    const errorMsg = typeof error === 'string' ? error : (error.message || '未知错误');
-    message.error(`解析图片路径失败: ${errorMsg}`);
-    throw error;
+    message.error(`解析图片路径失败: ${error}`); throw error;
   }
 };
-
-// --- 获取推荐存储名称 ---
 const fetchRecommendName = async () => {
   try {
     const name = await invoke('get_recommend_backup_name');
     formState.存储名称 = name;
     message.success('已获取推荐存储名称');
-    // 可选：手动触发一次该字段的验证
     formRef.value?.validateFields(['存储名称']);
   } catch (error) {
-    console.error('获取推荐存储名称失败:', error);
     message.error(`获取推荐存储名称失败: ${error}`);
   }
 };
@@ -644,8 +574,8 @@ const fetchRecommendName = async () => {
 
 <style scoped>
 .add-game-card {
-  margin: 20px; /* 给卡片一些外边距 */
-  background-color: rgba(26, 26, 26, 0.7); /* 半透明深色背景 */
+  margin: 20px;
+  background-color: rgba(26, 26, 26, 0.7);
   backdrop-filter: blur(5px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.85);
@@ -657,7 +587,7 @@ const fetchRecommendName = async () => {
   font-size: 18px;
 }
 :deep(.ant-card-body) {
-   padding-bottom: 16px; /* 减少底部内边距 */
+  padding-bottom: 16px;
 }
 
 :deep(.ant-divider-horizontal.ant-divider-with-text-left) {
@@ -675,7 +605,6 @@ const fetchRecommendName = async () => {
   color: rgba(255, 255, 255, 0.75);
 }
 
-/* 调整输入框、选择框等样式以适应深色主题 */
 :deep(.ant-input),
 :deep(.ant-input-number),
 :deep(.ant-input-number-input),
@@ -697,118 +626,161 @@ const fetchRecommendName = async () => {
 :deep(.ant-input-number-handler-wrap),
 :deep(.ant-picker-suffix),
 :deep(.ant-select-arrow) {
-   color: rgba(255, 255, 255, 0.6) !important;
+  color: rgba(255, 255, 255, 0.6) !important;
 }
 :deep(.ant-input-number-handler:hover),
 :deep(.ant-picker-suffix:hover),
 :deep(.ant-select-arrow:hover) {
-   color: rgba(255, 255, 255, 0.9) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
 }
 :deep(.ant-select-clear) {
-    background-color: rgba(0, 0, 0, 0.3) !important;
-    color: rgba(255, 255, 255, 0.6) !important;
+  background-color: rgba(0, 0, 0, 0.3) !important;
+  color: rgba(255, 255, 255, 0.6) !important;
 }
 
-/* 内部卡片样式 */
 :deep(.inner-card.ant-card-small > .ant-card-head) {
-    background-color: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.8);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 14px;
-    padding: 0 12px;
-    min-height: 36px;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 14px;
+  padding: 0 12px;
+  min-height: 36px;
 }
 :deep(.inner-card.ant-card-small > .ant-card-body) {
-    padding: 12px;
-    background-color: transparent; /* 确保内部卡片body背景透明 */
+  padding: 12px;
+  background-color: transparent;
 }
 :deep(.inner-card.ant-card-bordered) {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background-color: transparent; /* 确保内部卡片背景透明 */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: transparent;
 }
 
-/* 调整内部卡片 FormItem 的边距 */
 :deep(.ant-col-12 .inner-card .ant-form-item) {
-    margin-bottom: 16px;
+  margin-bottom: 16px;
 }
 
-/* 移除旧的拖放区域样式 */
-/* .drop-zone { ... } */
-
-/* 确保日期按钮和输入框在同一行 */
 :deep(.ant-form-item-control-input-content > .ant-row) {
   display: flex;
-  flex-wrap: nowrap; /* 防止换行 */
-  align-items: center; /* 垂直居中对齐 */
+  flex-wrap: nowrap;
+  align-items: center;
 }
 
-/* --- 新增：拖拽区域样式 --- */
 .drop-zone {
   border: 2px dashed rgba(255, 255, 255, 0.4);
   border-radius: 8px;
-  padding: 10px; /* 减少内边距以适应布局 */
+  padding: 10px;
   text-align: center;
   cursor: default;
   transition: background-color 0.3s ease, border-color 0.3s ease;
   color: rgba(255, 255, 255, 0.7);
-  height: 100%; /* 使其高度与右侧内容对齐 */
+  height: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 90px; /* 保证一个最小高度，大致等于输入框+按钮高度 */
-  background-color: rgba(255, 255, 255, 0.05); /* 轻微背景色 */
+  min-height: 90px;
+  background-color: rgba(255, 255, 255, 0.05);
 }
-
 .drop-zone:hover {
   border-color: rgba(255, 255, 255, 0.7);
 }
-
 .drop-zone.drag-over {
-  background-color: rgba(25, 118, 210, 0.2); /* 使用主题蓝色调的半透明背景 */
-  border-color: #1890ff; /* Ant Design 主题蓝 */
+  background-color: rgba(25, 118, 210, 0.2);
+  border-color: #1890ff;
   color: #fff;
 }
-
 .drop-zone p {
-    margin-bottom: 0;
-    font-size: 13px; /* 稍小字体 */
-    line-height: 1.4;
+  margin-bottom: 0;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
-/* --- 新增：快速填写区域布局调整 --- */
 .quick-fill-row {
-  margin-bottom: 20px !important; /* 增加行间距 */
+  margin-bottom: 20px !important;
 }
-
-/* 移除右侧 FormItem 默认的 marginBottom，以便更精确控制 */
 .quick-fill-form-item {
   margin-bottom: 8px !important;
 }
 .quick-fill-button-item {
   margin-bottom: 0 !important;
 }
-
-/* 调整右侧输入框和按钮的 label (如果需要) 和 wrapper */
 :deep(.quick-fill-row .ant-form-item-label) {
-   padding-bottom: 4px; /* 减少标签下的空间 */
+  padding-bottom: 4px;
 }
 
-/* 强制按钮使用深色主题下的虚线按钮样式 */
 :deep(.ant-btn-dashed) {
-    border-color: rgba(255, 255, 255, 0.4);
-    color: rgba(255, 255, 255, 0.75);
-    background: transparent;
+  border-color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.75);
+  background: transparent;
 }
 :deep(.ant-btn-dashed:hover),
 :deep(.ant-btn-dashed:focus) {
-    border-color: #1890ff;
-    color: #1890ff;
+  border-color: #1890ff;
+  color: #1890ff;
 }
 
-/* 确保日期按钮和输入框在同一行 */
-:deep(.ant-form-item-control-input-content > .ant-row) {
-  display: flex;
-  flex-wrap: nowrap; /* 防止换行 */
-  align-items: center; /* 垂直居中对齐 */
+/* Select dropdown theming for Ant Design Vue */
+:global(.ant-select-dropdown) {
+  background-color: #2a2a3a !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+:global(.ant-select-dropdown .ant-select-item) {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+:global(.ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-option-disabled)),
+:global(.ant-select-dropdown .ant-select-item-option-selected:not(.ant-select-item-option-disabled)) {
+  background-color: rgba(138, 43, 226, 0.5) !important; /* Purple highlight */
+}
+:global(.ant-select-dropdown .ant-select-item-option-selected:not(.ant-select-item-option-disabled) .ant-select-item-option-state) {
+  color: #fff !important; /* Checkmark color */
+}
+:global(.ant-select-dropdown .ant-empty-description) {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+
+/* DatePicker dropdown theming for Ant Design Vue */
+:global(.ant-picker-dropdown) {
+  background-color: #2a2a3a !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+:global(.ant-picker-dropdown .ant-picker-panel-container) {
+    background-color: #2a2a3a !important;
+}
+:global(.ant-picker-dropdown .ant-picker-header),
+:global(.ant-picker-dropdown .ant-picker-header button) {
+    color: rgba(255, 255, 255, 0.85) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.2) !important;
+}
+:global(.ant-picker-dropdown .ant-picker-header button:hover) {
+    color: #fff !important;
+}
+:global(.ant-picker-dropdown .ant-picker-cell),
+:global(.ant-picker-dropdown .ant-picker-week-panel-row-header-date) {
+    color: rgba(255, 255, 255, 0.65) !important;
+}
+:global(.ant-picker-dropdown .ant-picker-cell-in-view:hover .ant-picker-cell-inner),
+:global(.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-today .ant-picker-cell-inner::before) {
+    background-color: rgba(138, 43, 226, 0.3) !important; /* Purple hover/today */
+    color: #fff !important;
+}
+:global(.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-selected .ant-picker-cell-inner),
+:global(.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-range-start .ant-picker-cell-inner),
+:global(.ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-range-end .ant-picker-cell-inner) {
+    background-color: #8A2BE2 !important; /* Purple selected */
+    color: #fff !important;
+}
+:global(.ant-picker-dropdown .ant-picker-time-panel-column > li.ant-picker-time-panel-cell-selected .ant-picker-time-panel-cell-inner) {
+    background-color: rgba(138, 43, 226, 0.5) !important;
+}
+:global(.ant-picker-dropdown .ant-picker-now button),
+:global(.ant-picker-dropdown .ant-picker-ok button) {
+    color: #8A2BE2 !important;
+}
+:global(.ant-picker-dropdown .ant-picker-ok button.ant-btn-primary) {
+    background-color: #8A2BE2 !important;
+    border-color: #8A2BE2 !important;
+    color: #fff !important;
+}
+:global(.ant-picker-dropdown .ant-picker-footer) {
+    border-top-color: rgba(255, 255, 255, 0.2) !important;
 }
 </style>
