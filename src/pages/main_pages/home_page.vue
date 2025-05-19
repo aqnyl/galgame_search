@@ -25,7 +25,7 @@
             height="200"
             :src="getImageSrc(game)"
             :preview="false"
-            fallback="/path/to/your/fallback/image.png" /> {/* 请确保替换为您的回退图片路径 */}
+            fallback="/path/to/your/fallback/image.png" />
         </div>
         <div class="game-info">
           <span class="game-name" :title="game.game_name || game.storage_name || '未知名称'">

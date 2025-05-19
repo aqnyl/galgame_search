@@ -27,6 +27,8 @@ use sql_opr::galgame_info::{
         get_recommend_backup_name, 
         delete_game
     },
+    // 新增：从 handle_dataanalysis 导入函数
+    handle_dataanalysis::{get_tag_game_count, get_develop_game_count},
 };
 
 // 引入 galgame_file_parse 模块的命令
@@ -111,7 +113,12 @@ fn main() {
             add_develop,
             check_develop_exists,
             alter_game_develop,
-            get_game_develop_name
+            get_game_develop_name,
+            // --- 结束新增 ---
+
+            // --- 新增：注册来自 handle_dataanalysis 的命令 ---
+            get_tag_game_count,
+            get_develop_game_count
             // --- 结束新增 ---
         ])
         .run(tauri::generate_context!())

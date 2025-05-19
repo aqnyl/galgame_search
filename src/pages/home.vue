@@ -69,6 +69,9 @@
       <div v-else-if="currentMenuItem[0] === 'settings'">
         <SettingsPage />
       </div>
+      <div v-else-if="currentMenuItem[0] === 'dataAnalysis'">
+        <DataAnalysisPage />
+      </div>
       <div v-else>
          <Card title="内容区域" :bordered="false" class="content-card">
             <p>这里是默认显示的内容。</p>
@@ -80,11 +83,11 @@
 </template>
 
 <script setup>
-import { ref, h, onMounted } from 'vue';
+import { ref, h, onMounted, watch } from 'vue';
 // 引入需要的 Ant Design Vue 组件
 import { Layout, LayoutHeader, LayoutContent, Menu, InputSearch, Card, Button as AButton, message } from 'ant-design-vue'; // 重命名 Button 避免冲突
 // 引入 Ant Design 图标
-import { HomeOutlined, PlusSquareOutlined, SettingOutlined, MinusOutlined, BorderOutlined, CloseOutlined } from '@ant-design/icons-vue'; // 移除 FileTextOutlined
+import { HomeOutlined, PlusSquareOutlined, SettingOutlined, MinusOutlined, BorderOutlined, CloseOutlined, BarChartOutlined } from '@ant-design/icons-vue'; // 移除 FileTextOutlined
 // 新增：导入 useRoute 和 useRouter
 import { useRoute, useRouter } from 'vue-router';
 // 新增：导入 invoke
@@ -95,6 +98,8 @@ import SettingsPage from './main_pages/settings.vue';
 import HomePage from './main_pages/home_page.vue';
 // 编辑 2: 导入 AddGamePage 组件
 import AddGamePage from './main_pages/add_game.vue';
+// 新增: 导入 DataAnalysisPage 组件
+import DataAnalysisPage from './main_pages/data_analysis.vue';
 
 // 新增：获取路由实例
 const route = useRoute();
@@ -125,6 +130,13 @@ const menuItems = ref([
     label: '设置',
     title: '设置',
   },
+  // 新增: 数据分析菜单项
+  {
+    key: 'dataAnalysis',
+    icon: () => h(BarChartOutlined),
+    label: '数据分析',
+    title: '数据分析',
+  },
 ]);
 
 // --- 新增：挂载时读取 URL 查询参数 ---
@@ -135,13 +147,56 @@ onMounted(() => {
         const initialSearchTerm = route.query.q;
         console.log("Initialized searchText from query:", initialSearchTerm);
         searchText.value = initialSearchTerm;
-        // currentSearchTerm 由 HomePage 内部根据路由处理
     } else {
         console.log("No searchTerm (q) found in query.");
         searchText.value = '';
     }
-    // 其他查询参数 page, size, filters 由 HomePage 内部处理
+
+    // 编辑 2: 处理来自数据分析页的自动跳转
+    if (route.query.autoSource === 'dataAnalysis') {
+        console.log("Detected autoSource=dataAnalysis, switching to home tab and clearing search text.");
+        currentMenuItem.value = ['home'];
+        searchText.value = ''; // 清空普通搜索框，因为将使用精确过滤
+        // 移除 autoSource, 避免重复处理
+        const query = { ...route.query };
+        delete query.autoSource;
+        router.replace({ query }).catch(err => {
+            if (err.name !== 'NavigationDuplicated') {
+                console.error('Router replace error after handling autoSource:', err);
+            }
+        });
+    }
 });
+
+// 编辑 3: 添加 watch 以处理路由变化（例如，在应用已经加载后从数据分析页跳转）
+watch(() => route.query, (newQuery) => {
+    if (newQuery.autoSource === 'dataAnalysis') {
+        console.log("Watcher: Detected autoSource=dataAnalysis, switching to home tab and clearing search text.");
+        currentMenuItem.value = ['home'];
+        searchText.value = ''; // 清空普通搜索框
+
+        // 确保在 HomePage 组件能够读取到 filters 之前，先移除 autoSource
+        // HomePage 会在其自己的 watch 中处理 filters
+        const query = { ...newQuery };
+        delete query.autoSource;
+        router.replace({ query }).catch(err => {
+            if (err.name !== 'NavigationDuplicated') {
+                console.error('Router replace error in watcher after handling autoSource:', err);
+            }
+        });
+    }
+    // 如果普通搜索词 q 变化，也同步到 searchText
+    // 但如果 autoSource 存在，则优先清空 searchText
+    else if (newQuery.q && typeof newQuery.q === 'string') {
+        if (searchText.value !== newQuery.q) {
+             searchText.value = newQuery.q;
+        }
+    } else if (!newQuery.q && searchText.value !== ''){
+        // 如果路由中的q被清除了（例如通过高级搜索），也清空searchText
+        searchText.value = '';
+    }
+
+}, { immediate: false, deep: true }); // immediate: false, onMounted 已经处理了初始情况
 
 // 处理菜单项选择
 const handleMenuSelect = ({ key }) => {
